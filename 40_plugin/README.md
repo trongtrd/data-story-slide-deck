@@ -85,7 +85,7 @@ This is a pre-release (`v0.1.0-rc2`). What has and has not been tested:
 | Codex skill discovery | Verified | Windows 11, Codex CLI 0.162.1, fresh `CODEX_HOME` (2026-11-25): `codex plugin marketplace add trongtrd/data-story-slide-deck` and `codex plugin add data-story-slide-deck@data-story-slide-deck` install plugin 0.1.0, and all seven skills appear in the prompt Codex shows the model. |
 | PowerPoint on macOS, including QA rendering through it | Not yet tested | The automation that exports QA images from PowerPoint on a Mac is untested. |
 | Projection on a real projector | Not yet tested | No deck has been shown on a real projector. |
-| Excel's chart-data window | Not yet tested | Editing chart data in Excel's own window has not been tested. |
+| Excel's chart-data window on Windows | Verified | Windows 11, Microsoft 365 (2026-12-03): 26 of 26 native charts in three decks (English, Vietnamese, live reveal) took an edit in Excel's chart-data window, redrew from it, and kept it as native charts after save and reopen. Edits made through PowerPoint's automation interface, which opens the same window. Not tried on macOS. |
 
 Some numbers in the rules (for example the title length limit) are project heuristics, not SWD rules. The deck always needs your review at G4.
 

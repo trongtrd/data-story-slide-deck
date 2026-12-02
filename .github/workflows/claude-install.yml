@@ -1,0 +1,46 @@
+# Manual check (F5, D-118): install the plugin into Claude Code on a fresh profile
+# from the public marketplace branch, on Linux, macOS and Windows.
+name: claude-install
+
+on:
+  workflow_dispatch:
+    inputs:
+      marketplace:
+        description: Marketplace source passed to `claude plugin marketplace add`
+        default: https://github.com/trongtrd/data-story-slide-deck.git#marketplace
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      CLAUDE_CONFIG_DIR: ${{ runner.temp }}/claude-profile
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+
+      - name: Install the Claude Code CLI
+        run: |
+          npm install -g @anthropic-ai/claude-code
+          claude --version
+
+      - name: Add the marketplace and install the plugin
+        run: |
+          claude plugin marketplace add "${{ inputs.marketplace }}"
+          claude plugin install data-story-slide-deck@data-story-slide-deck
+          claude plugin list
+
+      - name: Seven skills are installed in the fresh profile
+        run: |
+          found=$(find "$CLAUDE_CONFIG_DIR" -path '*data-story-slide-deck*' -name SKILL.md | sort)
+          echo "$found"
+          count=$(printf '%s\n' "$found" | grep -c 'SKILL.md' || true)
+          echo "SKILL.md files: $count"
+          test "$count" -eq 7
