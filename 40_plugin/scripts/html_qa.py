@@ -11,6 +11,8 @@ throw-away profile (no new dependency):
 
 Findings are warnings for the reviewer; the `.pptx` renders stay the G4 evidence (`D-020`, `D-044`).
 `DATA_STORY_SLIDE_DECK_BROWSER` names a browser executable; otherwise the standard install locations and `PATH` are tried.
+A browser that returns an empty DOM (headless Edge 158 did, mid-update) is skipped for the next one found, and the report
+names it under `browsers_skipped`.
 
 Usage:
   python 40_plugin/scripts/html_qa.py --html <workspace>/output/presentation.html --out-dir <workspace>/renders/html
@@ -50,15 +52,23 @@ class BrowserUnavailable(FileNotFoundError):
     """No Chromium-based browser found for HTML QA."""
 
 
-def find_browser(explicit: Optional[str] = None) -> Optional[str]:
-    for cand in (explicit, os.environ.get("DATA_STORY_SLIDE_DECK_BROWSER"), *BROWSER_CANDIDATES):
+def find_browsers(explicit: Optional[str] = None) -> List[str]:
+    """Every browser found, in order of preference: explicit, the environment variable, install locations, `PATH`."""
+    found: List[str] = []
+    seen = set()
+    named = (shutil.which(name) for name in BROWSER_NAMES)
+    for cand in (explicit, os.environ.get("DATA_STORY_SLIDE_DECK_BROWSER"), *BROWSER_CANDIDATES, *named):
         if cand and Path(cand).is_file():
-            return cand
-    for name in BROWSER_NAMES:
-        found = shutil.which(name)
-        if found:
-            return found
-    return None
+            key = os.path.normcase(os.path.realpath(cand))
+            if key not in seen:
+                seen.add(key)
+                found.append(cand)
+    return found
+
+
+def find_browser(explicit: Optional[str] = None) -> Optional[str]:
+    browsers = find_browsers(explicit)
+    return browsers[0] if browsers else None
 
 
 def run_headless(browser: str, url: str, extra: List[str], width: int, height: int, timeout_s: int = 90) -> str:
@@ -84,13 +94,21 @@ def read_report(dom: str) -> Dict[str, Any]:
 
 
 def html_qa(html_path: Path, out_dir: Path, width: int = 1920, browser: Optional[str] = None) -> Path:
-    exe = find_browser(browser)
-    if not exe:
+    browsers = find_browsers(browser)
+    if not browsers:
         raise BrowserUnavailable("no Edge, Chrome or Chromium found for HTML QA (set DATA_STORY_SLIDE_DECK_BROWSER)")
     html_path = html_path.resolve()
     height = round(width * 9 / 16)
     base = html_path.as_uri()
-    report = read_report(run_headless(exe, base + "#qa", ["--dump-dom"], width, height))
+    skipped: List[str] = []
+    for exe in browsers:
+        dom = run_headless(exe, base + "#qa", ["--dump-dom"], width, height)
+        if dom.strip():
+            break
+        skipped.append(f"{exe}: empty DOM")
+    else:
+        raise RuntimeError("every browser returned an empty DOM: " + "; ".join(skipped))
+    report = read_report(dom)
 
     out_dir.mkdir(parents=True, exist_ok=True)
     for stale in out_dir.glob("slide_*.png"):
@@ -108,6 +126,7 @@ def html_qa(html_path: Path, out_dir: Path, width: int = 1920, browser: Optional
     digest = re.search(r'<meta name="slide-spec-sha256" content="([0-9a-f]+)"', html_path.read_text(encoding="utf-8"))
     report.update(
         browser=exe,
+        browsers_skipped=skipped,
         html=str(html_path),
         slide_spec_sha256=digest.group(1) if digest else None,
         width=width,
@@ -142,6 +161,8 @@ def main() -> int:
         print(f"[ERROR] {exc}", file=sys.stderr)
         return 2
     issues = findings(report)
+    for skipped in json.loads(report.read_text(encoding="utf-8")).get("browsers_skipped") or []:
+        print(f"[INFO] browser skipped ({skipped})")
     for line in issues:
         print(f"[WARN] {line}")
     print(f"[OK] HTML QA written to {report.parent} ({len(issues)} finding(s))")

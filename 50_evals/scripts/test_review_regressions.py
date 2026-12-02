@@ -4,6 +4,7 @@ import copy
 from datetime import date
 import importlib.util
 import io
+import json
 import re
 from pathlib import Path
 import shutil
@@ -885,6 +886,35 @@ class ExplorableReviewRemediation(CoffeeWorkspace, unittest.TestCase):
         self.assertEqual(len(list((self.work / 'qa_good').glob('slide_*.png'))), lead + len(spec['slides']) + len(spec.get('appendix_slides') or []))
         issues = html_qa.findings(html_qa.html_qa(bad, self.work / 'qa_bad'))
         self.assertTrue(issues and all(i.startswith('HTML slide 02') for i in issues))
+
+    def test_x1_html_qa_falls_back_on_empty_dom(self):
+        """A browser that returns an empty DOM (headless Edge 158) is skipped for the next one."""
+        import html_qa
+        broken, working = self.work / 'broken.exe', self.work / 'working.exe'
+        for exe in (broken, working):
+            exe.write_bytes(b'')
+        deck = self.work / 'deck.html'
+        deck.write_text('<meta name="slide-spec-sha256" content="abc123">', encoding='utf-8')
+        qa = {'errors': [], 'slides': [{'index': 1, 'id': 'title_slide', 'issues': []}, {'index': 2, 'id': 's1', 'issues': []}]}
+        dom = '<script type="application/json" id="qa-report">' + json.dumps(qa) + '</script>'
+        calls = []
+
+        def fake_run(browser, url, extra, width, height, timeout_s=90):
+            calls.append((browser, extra[0]))
+            if extra == ['--dump-dom']:
+                return '' if browser == str(broken) else dom
+            Path(extra[0].split('=', 1)[1]).write_bytes(b'png')
+            return ''
+
+        with patch.dict('os.environ', {'DATA_STORY_SLIDE_DECK_BROWSER': ''}),              patch.object(html_qa, 'BROWSER_CANDIDATES', [str(broken), str(working)]),              patch.object(html_qa.shutil, 'which', return_value=None),              patch.object(html_qa, 'run_headless', side_effect=fake_run):
+            report = json.loads(html_qa.html_qa(deck, self.work / 'qa').read_text(encoding='utf-8'))
+            self.assertEqual(report['browser'], str(working))
+            self.assertEqual(report['browsers_skipped'], [f'{broken}: empty DOM'])
+            self.assertEqual(sorted(p.name for p in (self.work / 'qa').glob('slide_*.png')), ['slide_00.png', 'slide_01.png'])
+            self.assertTrue(all(b == str(working) for b, flag in calls if flag != '--dump-dom'))
+            with patch.object(html_qa, 'BROWSER_CANDIDATES', [str(broken)]):
+                with self.assertRaisesRegex(RuntimeError, 'every browser returned an empty DOM'):
+                    html_qa.html_qa(deck, self.work / 'qa2')
 
 class SurveyChecks(CoffeeWorkspace, unittest.TestCase):
     """D-049: G1 placeholders, G2 duplicate titles, G3 untraced numbers, G5 ledger support, G6 accessibility."""
@@ -3987,6 +4017,50 @@ class TextBounds(unittest.TestCase):
         self.assertIsNotNone(b)
         errors = [m for _, m in text_bounds_qa.findings(b)['errors']]
         self.assertTrue(any('[TB1' in m and 'pai:takeaway_title' in m for m in errors), errors)
+
+
+class MarketplaceBranch(unittest.TestCase):
+    """D-117: the one-file `marketplace` branch that Claude Code on Windows can add."""
+
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location('pai_publish', ROOT / '50_evals/scripts/publish_public.py')
+        self.pub = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.pub)
+        self.tmp = tempfile.TemporaryDirectory(prefix='pai_mkt_')
+        self.repo = Path(self.tmp.name)
+        manifest = json.loads((ROOT / '.claude-plugin/marketplace.json').read_text(encoding='utf-8'))
+        (self.repo / '.claude-plugin').mkdir()
+        (self.repo / '.claude-plugin/marketplace.json').write_text(json.dumps(manifest), encoding='utf-8')
+        for args in (['init', '-q', '-b', 'main'], ['config', 'user.name', 't'], ['config', 'user.email', 't@users.noreply.github.com'],
+                     ['remote', 'add', 'origin', 'git@github.com:owner/repo.git'], ['add', '-A'], ['commit', '-q', '-m', 'main']):
+            self.pub.git(args, self.repo)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_branch_holds_only_the_manifest_with_a_git_subdir_source(self):
+        main_head = self.pub.git(['rev-parse', 'HEAD'], self.repo)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.pub.update_marketplace_branch(self.repo, 'publish 1')
+        files = self.pub.git(['ls-tree', '-r', '--name-only', 'marketplace'], self.repo).splitlines()
+        self.assertEqual(sorted(files), ['.claude-plugin/marketplace.json', 'README.md'])
+        branch = json.loads(self.pub.git(['show', 'marketplace:.claude-plugin/marketplace.json'], self.repo))
+        main = json.loads((ROOT / '.claude-plugin/marketplace.json').read_text(encoding='utf-8'))
+        self.assertEqual(branch['name'], main['name'])
+        self.assertEqual([p['name'] for p in branch['plugins']], [p['name'] for p in main['plugins']])
+        self.assertEqual(branch['plugins'][0]['source'], {'source': 'git-subdir', 'url': 'https://github.com/owner/repo.git', 'path': '40_plugin'})
+        self.assertIn('https://github.com/owner/repo.git#marketplace', self.pub.git(['show', 'marketplace:README.md'], self.repo))
+        self.assertEqual(self.pub.git(['rev-parse', 'HEAD'], self.repo), main_head)  # main is not touched
+        tip = self.pub.git(['rev-parse', 'marketplace'], self.repo)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.pub.update_marketplace_branch(self.repo, 'publish 2')  # manifest unchanged: no new commit
+        self.assertEqual(self.pub.git(['rev-parse', 'marketplace'], self.repo), tip)
+
+    def test_https_url(self):
+        self.assertEqual(self.pub.https_url('git@github.com:o/r.git'), 'https://github.com/o/r.git')
+        self.assertEqual(self.pub.https_url('https://github.com/o/r'), 'https://github.com/o/r.git')
+        with self.assertRaises(SystemExit):
+            self.pub.https_url('/local/path')
 
 
 if __name__ == '__main__':

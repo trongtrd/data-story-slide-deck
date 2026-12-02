@@ -1076,3 +1076,13 @@ This is an **append-only** log of all project, knowledge-base, and product archi
   4. **Demo GIF:** after `v0.1.0`, from a screen recording of a real agent session; no recreated terminal.
   5. **Social preview:** an image made from a real showcase slide, kept outside the repository; the owner uploads it in the repository settings.
 - **Boundary:** no stars badge, star history or launch plan in the README; no new top-level folder. Pushing the README changes needs the owner's authorization.
+
+### D-117 — A One-File `marketplace` Branch for Claude Code on Windows (2026-12-02)
+- **Status:** Accepted
+- **Context & Trade-off:** `claude plugin marketplace add` from GitHub fails on Windows with `EPERM` (`D-115`). Diagnosis on 2026-12-02 (Claude Code 2.1.280, throwaway profiles, a local smart-HTTP git server): the final rename of the freshly cloned marketplace folder fails once the repository holds more than about 160 files, whatever their content, most likely because something still holds handles inside the fresh clone; `--sparse` does not help. A marketplace repository with one file adds at once, and a `git-subdir` plugin source then installs `40_plugin` from the full repository: 3/3 runs installed plugin 0.1.0 with seven skills, and the same held for a one-file orphan branch of the full repository added as `<url>#marketplace`. The owner chose the branch over a second repository or the two-step clone workaround.
+- **Decision:**
+  1. **Branch:** the public repository gets an orphan branch `marketplace` holding `.claude-plugin/marketplace.json` and a short `README.md`. Its manifest is generated from `main`'s: same marketplace and plugin names, the plugin source becomes `{"source": "git-subdir", "url": <public repository>, "path": "40_plugin"}` with no ref, so it follows `main`.
+  2. **Publishing:** `publish_public.py` builds the branch in the public clone (a new commit only when the manifest changes) and pushes it with `main` under `--push`. Nobody edits the branch by hand.
+  3. **Install command:** Claude Code users add `https://github.com/trongtrd/data-story-slide-deck.git#marketplace`, then install `data-story-slide-deck@data-story-slide-deck` as before. `main` keeps its manifest for local clones and the `owner/repo` form; Codex is unchanged.
+  4. **Order:** push the branch first, verify the GitHub install in a throwaway profile, then change the READMEs and the status table with the result.
+- **Boundary:** the root cause stays in Claude Code; the draft report (`50_evals/reports/2026-12-02_claude-code-eperm-issue-draft.md`) is the owner's to send. Every push needs the owner's authorization.
