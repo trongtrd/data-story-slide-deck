@@ -1,6 +1,6 @@
 # Data Story Slide Deck Evaluation Report
 
-> **Generated At:** `2026-11-25T06:46:05Z`
+> **Generated At:** `2026-12-02T22:05:00Z`
 > **Rubric:** [`50_evals/rubrics/swd_deck_audit_rubric.md`](../rubrics/swd_deck_audit_rubric.md)
 > **Overall Suite Status:** **`PASS`** — 6/6 benchmark runs pass
 > **Mean Benchmark Score:** `100.0 / 100.0`
@@ -102,7 +102,7 @@ Defects injected into copies of `bench_en_software_1plus4` (control run passes: 
 | Skill | Lint | Bound cards | Errors |
 |---|:-:|:-:|---|
 | `deck-orchestrator` | PASS | `12` | None |
-| `deck-context-griller` | PASS | `20` | None |
+| `deck-context-griller` | PASS | `21` | None |
 | `deck-storyline-builder` | PASS | `23` | None |
 | `deck-visual-planner` | PASS | `43` | None |
 | `deck-builder` | PASS | `45` | None |

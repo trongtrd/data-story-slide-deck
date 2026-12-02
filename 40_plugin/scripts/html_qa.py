@@ -98,6 +98,7 @@ def html_qa(html_path: Path, out_dir: Path, width: int = 1920, browser: Optional
     if not browsers:
         raise BrowserUnavailable("no Edge, Chrome or Chromium found for HTML QA (set DATA_STORY_SLIDE_DECK_BROWSER)")
     html_path = html_path.resolve()
+    out_dir = out_dir.resolve()  # the browser runs in another folder: a relative screenshot path lands nowhere
     height = round(width * 9 / 16)
     base = html_path.as_uri()
     skipped: List[str] = []

@@ -1086,3 +1086,22 @@ This is an **append-only** log of all project, knowledge-base, and product archi
   3. **Install command:** Claude Code users add `https://github.com/trongtrd/data-story-slide-deck.git#marketplace`, then install `data-story-slide-deck@data-story-slide-deck` as before. `main` keeps its manifest for local clones and the `owner/repo` form; Codex is unchanged.
   4. **Order:** push the branch first, verify the GitHub install in a throwaway profile, then change the READMEs and the status table with the result.
 - **Boundary:** the root cause stays in Claude Code; the draft report (`50_evals/reports/2026-12-02_claude-code-eperm-issue-draft.md`) is the owner's to send. Every push needs the owner's authorization.
+
+### D-118 — Maintainer Feedback of 2026-12-01: Patch Scope Before `v0.1.0` (2026-12-02)
+- **Status:** Accepted
+- **Context & Trade-off:** An outside review (11 items, research and policy presenters) was checked against the code on 2026-12-02; all 11 hold (item 6 partly: `claim_evidence_contract.population` exists, but only as a slide-level warning for research decks, with no denominator, period or weighting per metric). Items 4, 5, 8 and 9 are bounded correctness fixes with concrete tests; items 1-3, 6-7, 10-11 need new design or real test data. Items 4 and 5 change settled rules (`D-040`, `D-043`, `PRIN-VIS-006`, `PRIN-STR-003`).
+- **Decision:**
+  1. **Scope:** items 4, 5, 8 and 9, and the stale Codex line in `50_evals/README.md`, land before the `v0.1.0` tag; the other items go to a `v0.2` cycle.
+  2. **Primary estimate (item 4):** a non-significant estimate may take the focal tier only when the slide records `answers_primary_question: true`, its interval is drawn, and the title carries uncertainty wording (machine-checked). Every other non-significant estimate stays out of the focal tier. `PRIN-VIS-006` is revised and returns to `draft` for the owner's review; the visual planner, builder and reviewer `G4.8` change together.
+  3. **Research climax (item 5):** with `objective: shared_understanding`, `climax_design` needs `principal_finding`, `applies_to` and `open_question`; `financial_or_strategic_peak` becomes optional. `decision` decks keep today's rule. The feedback's survey example joins the regression suite.
+  4. **QA coverage (items 8, 9):** `deckctl.py qa` checks every output in the build manifest, live-reveal deck included, and takes `--target`; it writes `renders/qa_status.json` with `passed`, `failed` or `not_run` and a reason per check per file. Exit codes do not change. The reviewer and handoffs cite that file when saying what was checked.
+  5. **Check strength (item 4):** the validator errors when a `not_significant` ledger estimate is focal without `answers_primary_question: true`, or when that flag is set without a drawn interval; missing uncertainty wording in the title is a warning (word lists misfire, as in `D-043`).
+  6. **Release:** the patch ships as pre-release `v0.1.0-rc2`; the owner's hardware checks run on rc2, then `v0.1.0` is tagged.
+  7. **Records:** the feedback is kept privately as `50_evals/reports/2026-12-01_maintainer-feedback.md`; the patch is planned in detail in `00_admin/BACKLOG.md`, the `v0.2` items only in outline, to be grilled when that cycle starts (items 6-7 first need a test set with revised figures and easily confused denominators).
+- **Boundary:** existing benchmarks and the accepted pilot must stay valid; new fields are optional outside the cases above.
+
+### D-119 — Batch Review of the `D-118` Card Revisions (2026-12-03)
+- **Status:** Accepted
+- **Context & Trade-off:** `D-118` §2-§3 changed two accepted cards. Setting them back to `draft` would have dropped them from the plugin bundle and failed the skill lint, so the revised text went to the owner as a packet (`50_evals/reports/2026-12-03_d118-card-revisions-for-review.md`, R1, R2, R2.3) while the live cards stayed accepted. The triage also corrected one fact: the validator already warned on a focal non-significant estimate.
+- **Decision:** The owner accepted R1, R2 and R2.3 as drafted. `PRIN-STR-003`, `CHK-REV-001` (G2.2) and `PRIN-VIS-006` take the packet's text with `revised: 2026-12-03 (D-119)`; `deck-context-griller` records `primary_research_question` for research decks; the validator and skills change with the cards.
+- **Boundary:** revising an accepted card goes through a review packet like this one, never through a `draft` status on the live card.

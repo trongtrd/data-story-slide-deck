@@ -833,6 +833,9 @@ $defs:
           estimand:
             type: string
             description: "D-040: what each plotted number is, with its model and reference group (e.g. 'log-odds vs mortgagors, Model 3'; 'AME in percentage points vs income Q3')."
+          answers_primary_question:
+            type: boolean
+            description: "D-119: true on the one slide whose estimate answers the brief's primary_research_question. Its estimate may be focal when not significant, with its interval drawn and a title that states the uncertainty."
           comparison_valid_reason:
             type: string
             description: "D-040: why estimates compared on this slide are comparable (same model and scale, or a formal test of the difference). Needed when they come from different models, columns or reference groups."

@@ -770,7 +770,18 @@ def validate_storyline(path: Path) -> Dict[str, Any]:
     if arch.get("evidence_before_indictment_verified") is not True:
         errs.append("G2.3 [PAT-STR-001]: `narrative_architecture.evidence_before_indictment_verified` must be true.")
     climax = arch.get("climax_design") or {}
-    if not climax.get("slide_numbers") or not climax.get("human_or_operational_peak") or not climax.get("financial_or_strategic_peak"):
+    brief_path = path.parent / "context_brief.md"
+    brief_fm = parse_markdown_frontmatter(brief_path)[0] if brief_path.is_file() else None
+    objective = ((brief_fm or {}).get("action_contract") or {}).get("objective", "decision")
+    if objective == "shared_understanding":
+        # D-119: a research briefing peaks on its principal finding, never on a cost or cause the inputs did not measure
+        missing = [k for k in ("slide_numbers", "principal_finding", "applies_to", "open_question") if not climax.get(k)]
+        if missing:
+            errs.append(
+                "G2.2 [PRIN-STR-003 / D-119]: with `objective: shared_understanding`, `climax_design` must specify "
+                f"`slide_numbers`, `principal_finding`, `applies_to` and `open_question` (missing: {', '.join(missing)})."
+            )
+    elif not climax.get("slide_numbers") or not climax.get("human_or_operational_peak") or not climax.get("financial_or_strategic_peak"):
         errs.append("G2.2 [PRIN-STR-003]: `climax_design` must specify `slide_numbers`, `human_or_operational_peak`, and `financial_or_strategic_peak`.")
 
     g2_audit = fm.get("g2_gate_audit") or {}
@@ -1526,6 +1537,11 @@ def unknown_key_warnings(node: Any, schema: Dict[str, Any], defs: Dict[str, Any]
             unknown_key_warnings(item, schema["items"], defs, f"{path}[{i}]", out)
 
 
+HEDGE_RE = re.compile(
+    r"\b(?:may|might|could|uncertain|unclear|no clear|not clear|range|between|inconclusive)\b"
+    r"|(?<!\w)(?:có thể|chưa rõ|chưa chắc|không rõ|chưa đủ|khoảng|dao động)(?!\w)",
+    re.IGNORECASE,
+)
 UNIT_HINT_RE = re.compile(r"[%$€£¥₫]|\b(?:pp|percentage points?|points?|per cent|percent|điểm phần trăm)\b", re.IGNORECASE)
 
 
@@ -1548,6 +1564,8 @@ def research_panel_issues(
     cec = slide.get("claim_evidence_contract") or {}
     panels = (slide.get("visual_spec") or {}).get("panels") or []
     has_reason = bool(str(cec.get("comparison_valid_reason", "")).strip())
+    primary = cec.get("answers_primary_question") is True
+    primary_uncertain = False
     visible_titles = " ".join(
         [str(word_jobs.get("chart_title", "")), str(word_jobs.get("reading_note", "")), str(word_jobs.get("source_footnote", ""))]
         + [str(p.get("panel_chart_title", "")) for p in panels]
@@ -1582,7 +1600,7 @@ def research_panel_issues(
                         status, msg = resolver.check(ref, bound, "", None, dp.get("source_unit_factor"))
                         if status == "error":
                             errs.append(f"{where}.{key} [G4.9]: {msg}.")
-                # Non-significant estimates never carry the focal tier (significance stars in the source, or the flag)
+                # D-119: a non-significant estimate carries the focal tier only as the answer to the primary research question
                 focal = dp.get("point_visual_role_override") == "focal_primary_tier1" or (
                     ser.get("visual_role") == "focal_primary_tier1" and not dp.get("point_visual_role_override")
                 )
@@ -1590,10 +1608,20 @@ def research_panel_issues(
                     continue
                 marks = significance_marks(resolver, str(dp.get("source_cell_ref", ""))) if resolver is not None else None
                 not_sig = dp.get("significant") is False or (marks is not None and not marks[0])
-                if not_sig:
-                    warns.append(f"{where} [G4.8 / D-040]: focal estimate is not statistically significant in its source; move it to the context tier or say so.")
-                if dp.get("ci_low") is not None and dp["ci_low"] <= 0 <= dp["ci_high"] and p.get("metric_kind") == "model_estimate":
-                    warns.append(f"{where} [G4.8 / D-040]: focal estimate's confidence interval includes zero.")
+                has_interval = dp.get("ci_low") is not None and dp.get("ci_high") is not None
+                spans_zero = has_interval and p.get("metric_kind") == "model_estimate" and dp["ci_low"] <= 0 <= dp["ci_high"]
+                if not (not_sig or spans_zero):
+                    continue
+                why = "is not statistically significant in its source" if not_sig else "has a confidence interval that includes zero"
+                if not primary:
+                    errs.append(
+                        f"{where} [G4.8 / D-119]: focal estimate {why}; move it to the context tier, or set "
+                        "`claim_evidence_contract.answers_primary_question: true` if it answers the brief's primary research question."
+                    )
+                    continue
+                primary_uncertain = True
+                if not has_interval:
+                    errs.append(f"{where} [G4.8 / D-119]: the primary estimate {why} and has no `ci_low`/`ci_high`; draw its interval.")
 
         if p.get("metric_kind") == "model_estimate" and not has_ci and not str(p.get("uncertainty_omitted_reason", "")).strip():
             warns.append(f"{s_id}.{p_id} [D-040]: model estimates without `ci_low`/`ci_high`; show the uncertainty or record `uncertainty_omitted_reason`.")
@@ -1648,6 +1676,14 @@ def research_panel_issues(
                 )
             elif not axis_title and not UNIT_HINT_RE.search(visible_titles):
                 warns.append(f"{s_id}.{p_id} [G4.2 / D-040]: no unit is visible for the plotted values; name it in a chart title or reading note.")
+
+    if primary_uncertain:
+        title = str((word_jobs.get("takeaway_title") or {}).get("text", ""))
+        if not HEDGE_RE.search(title):
+            warns.append(
+                f"{s_id}.takeaway_title [G4.8 / D-119]: the primary estimate is uncertain, but the title has no uncertainty wording "
+                "(e.g. 'may', 'no clear change', 'có thể', 'chưa rõ'); say what the interval allows."
+            )
 
     # Estimates compared on one slide must come from one model and scale, or say why the comparison holds
     columns = {fc for p in panels for ser in p.get("series") or [] for dp in ser.get("data_points") or [] if (fc := ref_file_column(dp.get("source_cell_ref", "")))}
@@ -3889,6 +3925,7 @@ def validate_slide_spec_dict(
             errors.append(f"Dangling knowledge-card reference '{ref_id}' (no such card in the knowledge base).")
 
     slides = list(spec.get("slides") or []) + list(spec.get("appendix_slides") or [])
+    primary_slides: List[str] = []
     for slide_idx, slide in enumerate(slides):
         s_id = slide.get("slide_id", f"slide_{slide.get('slide_number', '?')}")
         layout_type = (slide.get("layout_spec") or {}).get("layout_type", "")
@@ -4410,6 +4447,8 @@ def validate_slide_spec_dict(
 
         # D-040: estimates, uncertainty, units and comparability (P4, P5)
         cec = slide.get("claim_evidence_contract") or {}
+        if cec.get("answers_primary_question") is True:
+            primary_slides.append(s_id)
         if vis:
             count_check(res, "research_estimates")
             r_errs, r_warns = research_panel_issues(s_id, slide, resolver, bool(design))
@@ -4427,6 +4466,12 @@ def validate_slide_spec_dict(
         if delivery_mode == "live" and vis and pr and pr.get("enabled"):
             if len(pr.get("reveal_steps") or []) < 2:
                 errors.append(f"{s_id} [G4.11]: `progressive_reveal.enabled: true` requires at least 2 `reveal_steps`.")
+
+    if len(primary_slides) > 1:
+        warnings.append(
+            f"{', '.join(primary_slides)} [G4.8 / D-119]: {len(primary_slides)} slides set `answers_primary_question`; "
+            "only the slide that answers the brief's primary research question takes it."
+        )
 
     # PAT-DSN-004: an entity keeps its colour family across the deck; the accent does not silently swap owners
     count_check(res, "deck_colour_map")

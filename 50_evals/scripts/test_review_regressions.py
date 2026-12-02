@@ -4063,5 +4063,206 @@ class MarketplaceBranch(unittest.TestCase):
             self.pub.https_url('/local/path')
 
 
+class PrimaryEstimateAndResearchClimax(CoffeeWorkspace, unittest.TestCase):
+    """D-118 / D-119 (feedback items 4, 5): the primary estimate may be focal when uncertain; a research briefing
+    peaks on its principal finding, not on an invented cost."""
+
+    def uncertain_focal(self, spec, slide=0, flag=False, interval=True):
+        sl = spec['slides'][slide]
+        panel = sl['visual_spec']['panels'][0]
+        panel['metric_kind'] = 'model_estimate'
+        dp = next(d for ser in panel['series'] for d in ser['data_points'] if d.get('point_visual_role_override') == 'focal_primary_tier1'
+                  or (ser.get('visual_role') == 'focal_primary_tier1' and not d.get('point_visual_role_override')))
+        dp['significant'] = False
+        if interval:
+            lo, hi = panel['y_axis']['min'], panel['y_axis']['max']
+            dp['ci_low'], dp['ci_high'] = max(dp['value'] - 1, lo), min(dp['value'] + 1, hi)
+        if flag:
+            sl.setdefault('claim_evidence_contract', {})['answers_primary_question'] = True
+        return sl
+
+    def d119(self, spec):
+        res = validate_spec.validate_slide_spec_dict(spec, 't', self.work)
+        return [e for e in res['errors'] if 'D-119' in e], [w for w in res['warnings'] if 'D-119' in w]
+
+    def set_title(self, sl, text):
+        sl['word_jobs']['takeaway_title']['text'] = text
+        sl['word_jobs']['takeaway_title']['color_tie_spans'] = []
+
+    def test_unflagged_uncertain_focal_estimate_is_an_error(self):
+        spec = self.spec()
+        self.uncertain_focal(spec)
+        errs, _ = self.d119(spec)
+        self.assertEqual(len(errs), 1)
+        self.assertIn('answers_primary_question', errs[0])
+        self.assertEqual(self.d119(self.spec()), ([], []))  # the benchmark itself is untouched
+
+    def test_flagged_primary_estimate_needs_its_interval(self):
+        spec = self.spec()
+        self.uncertain_focal(spec, flag=True, interval=False)
+        errs, _ = self.d119(spec)
+        self.assertTrue(any('draw its interval' in e for e in errs), errs)
+
+    def test_flagged_hedged_primary_estimate_passes_and_unhedged_title_warns(self):
+        # the feedback's case: the primary answer is uncertain; the title must say so
+        spec = self.spec()
+        sl = self.uncertain_focal(spec, flag=True)
+        self.set_title(sl, 'The new menu may have lifted weekday sales, but the range includes no change.')
+        self.assertEqual(self.d119(spec), ([], []))
+        self.set_title(sl, 'The new menu lifted weekday sales across every store.')
+        errs, warns = self.d119(spec)
+        self.assertEqual(errs, [])
+        self.assertTrue(any('uncertainty wording' in w for w in warns))
+        self.set_title(sl, 'Thực đơn mới có thể đã tăng doanh số ngày thường, nhưng chưa rõ.')
+        self.assertEqual(self.d119(spec), ([], []))
+
+    def test_two_primary_slides_warn(self):
+        spec = self.spec()
+        for i in (0, 1):
+            spec['slides'][i].setdefault('claim_evidence_contract', {})['answers_primary_question'] = True
+        _, warns = self.d119(spec)
+        self.assertTrue(any('2 slides set `answers_primary_question`' in w for w in warns))
+
+    def storyline_errors(self, objective, **climax):
+        path = self.work / 'artifacts/storyline.md'
+        fm, body, _ = validate_spec.parse_markdown_frontmatter(path)
+        fm['narrative_architecture']['climax_design'] = dict({'slide_numbers': [2]}, **climax)
+        path.write_text('---\n' + yaml.safe_dump(fm, allow_unicode=True, sort_keys=False) + '---' + body, encoding='utf-8')
+        brief = self.work / 'artifacts/context_brief.md'
+        bfm, _, _ = validate_spec.parse_markdown_frontmatter(brief)
+        self.set_brief(action_contract=dict(bfm.get('action_contract') or {}, objective=objective))
+        return [e for e in validate_spec.validate_storyline(path)['errors'] if 'G2.2' in e]
+
+    def test_research_climax_needs_no_cost_or_cause(self):
+        finding = {'principal_finding': 'Applicants struggle most when asked for additional documents.',
+                   'applies_to': 'Firms that used the procedure in the survey year.',
+                   'open_question': 'The survey did not establish why.'}
+        self.assertEqual(self.storyline_errors('shared_understanding', **finding), [])
+        missing = self.storyline_errors('shared_understanding', principal_finding=finding['principal_finding'])
+        self.assertTrue(missing and 'applies_to' in missing[0] and 'open_question' in missing[0], missing)
+        # a decision deck keeps both peaks
+        self.assertTrue(self.storyline_errors('decision', human_or_operational_peak='Staff quit.'))
+        self.assertEqual(self.storyline_errors('decision', human_or_operational_peak='Staff quit.', financial_or_strategic_peak='$2M a year.'), [])
+
+
+class QaCoverage(unittest.TestCase):
+    """D-118 (feedback items 8, 9): QA covers every deck of the last build and says per check what passed, failed or did not run."""
+
+    def setUp(self):
+        import html_qa
+        self.tmp = tempfile.TemporaryDirectory(prefix='pai_qa_cov_')
+        self.addCleanup(self.tmp.cleanup)
+        self.work = Path(self.tmp.name) / 'workspace'
+        shutil.copytree(ROOT / '50_evals/runs/bench_en_nurse_staffing', self.work)
+        self.spec_path = self.work / 'artifacts/slide_spec.yaml'
+        self.spec = yaml.safe_load(self.spec_path.read_text(encoding='utf-8'))
+        self.spec['g4_review_audit']['status'] = 'pending'
+        self.save()
+        for p in (
+            patch.dict('os.environ', {'DATA_STORY_SLIDE_DECK_RENDERER': 'none'}),
+            patch.object(html_qa, 'find_browsers', return_value=[]),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            p.__enter__()
+            self.addCleanup(p.__exit__, None, None, None)
+
+    def save(self):
+        self.spec_path.write_text(yaml.safe_dump(self.spec, allow_unicode=True), encoding='utf-8')
+
+    def build(self, live_reveal=True):
+        self.assertEqual(deckctl.cmd_build(self.work, live_reveal, skip_qa=True, fixture=True), 0)
+
+    def status(self):
+        return json.loads((self.work / 'renders/qa_status.json').read_text(encoding='utf-8'))
+
+    def test_live_reveal_deck_is_checked_and_reported(self):
+        self.build()
+        self.assertEqual(deckctl.cmd_qa(self.work), 0)
+        files = self.status()['files']
+        self.assertEqual(set(files), {'presentation.pptx', 'presentation_live_reveal.pptx', 'presentation.html'})
+        reveal = files['presentation_live_reveal.pptx']
+        self.assertEqual({k: v['status'] for k, v in reveal.items()}, {
+            'spec_digest': 'passed', 'typography': 'passed', 'reveal_plan': 'passed', 'render': 'not_run', 'text_bounds': 'not_run'})
+        # without PowerPoint the handoff can say exactly what did not run, and why
+        self.assertIn('neither PowerPoint nor LibreOffice', reveal['render']['reason'])
+        self.assertEqual(files['presentation.pptx']['render']['render_source'], 'pillow_preview')
+        self.assertEqual(files['presentation.html']['html_qa']['status'], 'not_run')
+        self.assertEqual(self.status()['exit_code'], 0)
+
+    def test_reveal_deck_with_incomplete_last_step_warns(self):
+        steps = next(s for s in self.spec['slides'] if s['slide_id'] == 'slide_03')['progressive_reveal']['reveal_steps']
+        steps[-1].update(show_annotations=False, show_recommendation_callout=False)
+        self.save()
+        self.build()
+        self.assertEqual(deckctl.cmd_qa(self.work), 0)
+        plan = self.status()['files']['presentation_live_reveal.pptx']['reveal_plan']
+        self.assertEqual((plan['status'], plan['warnings']), ('passed', 1))
+
+    def test_reveal_deck_that_skips_steps_fails(self):
+        import pptx_qa
+        self.build()
+        out = self.work / 'output'
+        shutil.copy(out / 'presentation.pptx', self.work / 'flat.pptx')  # one slide per spec slide: no step expanded
+        errors, _ = pptx_qa.reveal_plan_findings(out / 'presentation.pptx', self.work / 'flat.pptx', self.spec)
+        self.assertEqual(len(errors), 1)
+        self.assertIn('reveal plan gives', errors[0])
+
+    def test_stale_reveal_deck_is_reported_and_target_fails(self):
+        self.build()
+        self.spec['deck_meta']['deck_title'] = 'Edited after the live build'
+        self.save()
+        self.build(live_reveal=False)  # the old reveal deck stays in output/ and in the build manifest
+        self.assertEqual(deckctl.cmd_qa(self.work), 0)
+        reveal = self.status()['files']['presentation_live_reveal.pptx']
+        self.assertEqual(reveal['spec_digest']['status'], 'failed')
+        self.assertEqual(reveal['render']['status'], 'not_run')
+        self.assertEqual(deckctl.cmd_qa(self.work, Path('presentation_live_reveal.pptx')), 2)
+
+    def test_target_checks_only_that_file(self):
+        self.build()
+        self.assertEqual(deckctl.cmd_qa(self.work, Path('presentation_live_reveal.pptx')), 0)
+        self.assertEqual(set(self.status()['files']), {'presentation_live_reveal.pptx'})
+        self.assertEqual(deckctl.cmd_qa(self.work, Path('missing.pptx')), 2)
+
+    def test_html_qa_without_screenshots_is_not_run(self):
+        import html_qa
+        self.build(live_reveal=False)
+        report = self.work / 'renders/html/html_qa.json'
+
+        def fake_qa(deck, out_dir):
+            report.parent.mkdir(parents=True, exist_ok=True)
+            report.write_text(json.dumps({'errors': [], 'slides': [{'index': 0, 'issues': ['no screenshot written']}]}), encoding='utf-8')
+            return report
+
+        with patch.object(html_qa, 'html_qa', side_effect=fake_qa):
+            deckctl.cmd_qa(self.work)
+        self.assertEqual(self.status()['files']['presentation.html']['html_qa']['status'], 'not_run')
+
+    def test_html_screenshots_use_absolute_paths(self):
+        # a relative --workspace made the browser write screenshots into its own folder
+        import html_qa
+        deck = self.work / 'output/presentation.html'
+        deck.parent.mkdir(exist_ok=True)
+        deck.write_text('<html></html>', encoding='utf-8')
+        dom = '<script type="application/json" id="qa-report">' + json.dumps({'errors': [], 'slides': [{'index': 1, 'id': 's1', 'issues': []}]}) + '</script>'
+        shots = []
+
+        def fake_run(browser, url, extra, width, height, timeout_s=90):
+            if extra == ['--dump-dom']:
+                return dom
+            shots.append(extra[0].split('=', 1)[1])
+            return ''
+
+        with patch.object(html_qa, 'find_browsers', return_value=['browser.exe']), patch.object(html_qa, 'run_headless', side_effect=fake_run):
+            cwd = Path.cwd()
+            import os
+            os.chdir(self.work.parent)
+            try:
+                html_qa.html_qa(Path('workspace/output/presentation.html'), Path('workspace/renders/html'))
+            finally:
+                os.chdir(cwd)
+        self.assertTrue(shots and all(Path(s).is_absolute() for s in shots))
+
+
 if __name__ == '__main__':
     unittest.main(verbosity=2)

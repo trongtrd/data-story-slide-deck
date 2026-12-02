@@ -6,7 +6,7 @@ stage: REV
 origin: swd-core
 sources: [SRC-SWD-000, SRC-SWD-002, SRC-SWD-003, SRC-SWD-010]
 status: accepted
-revised: 2026-10-27 (D-017 re-cast)
+revised: 2026-12-03 (D-119; earlier 2026-10-27, D-017 re-cast)
 ---
 
 # `CHK-REV-001` — Checkpoint G1 (`Context Brief`) and G2 (`Storyline` & `Horizontal Logic`) Gate Checklist
@@ -34,7 +34,7 @@ Structural errors introduced in `context_brief.md` or `storyline.md`—such as b
 
 ### Part B — `Checkpoint G2` (`storyline.md`) Rubric
 - [ ] **`G2.1` Analyst-Process Pruning (`PRIN-STR-002`, `ANTI-AI-002`):** Main slide sequence excludes project chronology, data cleaning steps, rejected options, and non-decisive breakdowns.
-- [ ] **`G2.2` Complete `Narrative Arc` Mapping (`PRIN-STR-003`, `ANTI-STR-001`):** Every slide is mapped to `Plot`, `Rising Action`, `Climax`, `Falling Action`, or `Resolution` (or `Story Mountain` for short decks), with an unhedged human or financial `Climax` tailored to the room's values.
+- [ ] **`G2.2` Complete `Narrative Arc` Mapping (`PRIN-STR-003`, `ANTI-STR-001`):** Every slide is mapped to `Plot`, `Rising Action`, `Climax`, `Falling Action`, or `Resolution` (or `Story Mountain` for short decks), with an unhedged `Climax` tailored to the room: human or operational and financial stakes for a `decision` deck; the principal finding, where it applies and the open question for a `shared_understanding` deck.
 - [ ] **`G2.3` Evidence-Before-Indictment Sequencing (`PAT-STR-001`, `PAT-STR-002`):** When skeptics exist, rising-action evidence precedes overarching status-quo indictments, split arguments are consolidated for momentum, and an explicit objection-handling slide appears in `Falling Action`.
 - [ ] **`G2.4` `Horizontal Logic` Verification (`PRIN-STR-004`):** Reading only the ordered list of `Takeaway Titles` from Slide 1 to Slide $N$ tells the complete story and proves the `Big Idea` without inspecting slide bodies. For research inputs (`D-040`), no title contradicts the storyline's `evidence_ledger`, and null results on key variables are reported.
 - [ ] **`G2.5` Actionable Insight Over Chart Narration (`PRIN-TTL-001`, `ANTI-TTL-001`):** No `Takeaway Title` is a noun-phrase topic label or a passive description of chart geometry ("X went up in Q3"); every title states an implication, consequence, or action.

@@ -49,6 +49,7 @@ python <plugin-root>/scripts/deckctl.py doctor
 python <plugin-root>/scripts/deckctl.py init --workspace ./my-deck          # inputs/ artifacts/ renders/ output/
 python <plugin-root>/scripts/deckctl.py validate --workspace ./my-deck
 python <plugin-root>/scripts/deckctl.py build --workspace ./my-deck [--live-reveal]
+python <plugin-root>/scripts/deckctl.py qa --workspace ./my-deck [--target presentation_live_reveal.pptx]   # writes renders/qa_status.json
 python <plugin-root>/scripts/deckctl.py stamp --artifact ./my-deck/artifacts/context_brief.md --gate G1 --approved-by "Your name"
 python <plugin-root>/scripts/deckctl.py smoke
 ```
@@ -73,7 +74,7 @@ Contracts and knowledge are synced copies of the repository's `30_design/` and `
 
 ## Status and limitations
 
-This is a pre-release (`v0.1.0-rc1`). What has and has not been tested:
+This is a pre-release (`v0.1.0-rc2`). What has and has not been tested:
 
 | Area | Status | Detail |
 |---|---|---|

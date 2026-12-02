@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-11-25T06:46:05Z",
+  "timestamp": "2026-12-02T22:05:00Z",
   "overall_passed": true,
   "allowed_failures": [],
   "mean_score": 100.0,
@@ -20,7 +20,7 @@
       {
         "skill": "deck-context-griller",
         "valid": true,
-        "bound_card_count": 20,
+        "bound_card_count": 21,
         "errors": []
       },
       {

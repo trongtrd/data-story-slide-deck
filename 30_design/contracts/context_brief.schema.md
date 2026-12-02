@@ -54,6 +54,7 @@ source_inputs:
 # Research inputs (D-040) — set when the deck reports statistical or research results:
 # study_design: observational_cross_section   # experimental | quasi_experimental | observational_cross_section | observational_panel | descriptive
 # analysed_population: "<Who the estimates describe, e.g., Australian adults who rent or hold a mortgage, Jan 2024>"
+# primary_research_question: "<The question the study set out to answer, in the author's words>"   # D-119: its estimate may take the focal tier even when uncertain
 # audience_assesses_method: true   # D-046: the audience judges the method (assessor, examiner, reviewer); inferred from the decision-maker's role when absent
 # quote_speaker_names: allowed   # D-108: quote slides may name speakers; without it a speaker is described by role and place
 

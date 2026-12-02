@@ -20,7 +20,7 @@ Use `<user-deck-workspace>/`, outside the Data Story Slide Deck repository or in
 ```text
 inputs/      source reports and tables
 artifacts/   context_brief.md, storyline.md, slide_spec.yaml, review_report_g4.md
-renders/     slide_*.png, render_manifest.json
+renders/     slide_*.png, render_manifest.json, qa_status.json (live_reveal/, html/)
 output/      presentation.pptx (primary), presentation.html (secondary)
 ```
 

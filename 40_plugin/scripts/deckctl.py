@@ -10,8 +10,10 @@ One command for every skill step, runnable from any deck workspace on Windows, m
   deckctl.py stamp    --artifact F --gate G1|G2|G3 --approved-by NAME   record a user approval (D-021)
   deckctl.py build    --workspace W [--live-reveal]   compile .pptx + .html, then QA renders from the .pptx
                                                       (a .pptx edited since the last build is kept as *.edited-<time>.pptx first)
-  deckctl.py qa       --workspace W                   typography QA + QA renders (PowerPoint, else LibreOffice; D-044)
+  deckctl.py qa       --workspace W [--target F]      every deck of the last build, live-reveal deck included (D-118):
+                                                      typography QA + QA renders (PowerPoint, else LibreOffice; D-044)
                                                       + HTML QA in a headless browser when output/presentation.html exists (D-048)
+                                                      -> renders/qa_status.json: passed | failed | not_run per check and file
   deckctl.py smoke    [--keep DIR]                    validate + build the bundled quickstart example
 
 Python packages live in a private virtual environment created by `install.py`
@@ -215,7 +217,16 @@ def cmd_stamp(artifact: Path, gate: str, approved_by: str) -> int:
     return 0
 
 
-def cmd_typography(workspace: Path) -> int:
+def qa_check(status: str, reason: str = "", **extra: object) -> Dict[str, object]:
+    """One entry of `renders/qa_status.json` (D-118): `passed`, `failed` or `not_run`, with the reason when not passed."""
+    entry: Dict[str, object] = {"status": status}
+    if reason:
+        entry["reason"] = reason
+    entry.update(extra)
+    return entry
+
+
+def cmd_typography(workspace: Path, deck: Optional[Path] = None, checks: Optional[Dict[str, object]] = None) -> int:
     """Size floors per text role and delivery mode, text effects, fill+outline cards (PRIN-DSN-005, ANTI-DSN-002), and the
     design-system checks of Editorial decks (D-090)."""
     import yaml
@@ -226,21 +237,25 @@ def cmd_typography(workspace: Path) -> int:
     spec = (yaml.safe_load(spec_path.read_text(encoding="utf-8")) or {}) if spec_path.exists() else {}
     deck_meta = spec.get("deck_meta") or {}
     mode = str(deck_meta.get("delivery_mode", "live"))
+    deck = deck or workspace / "output" / "presentation.pptx"
     issues = inspect_pptx_typography(
-        workspace / "output" / "presentation.pptx",
+        deck,
         mode,
         (deck_meta.get("theme_palette") or {}).get("background_hex", "#FFFFFF"),
         str(deck_meta.get("deck_language", "en")),
     )
-    issues += inspect_pptx_diagrams(workspace / "output" / "presentation.pptx")
-    deck = workspace / "output" / "presentation.pptx"
+    issues += inspect_pptx_diagrams(deck)
     design_errors, design_warnings = design_findings(deck, spec)  # D-090: Editorial decks only
     issues += design_errors
     for issue in issues:
         print(f"  ERROR: {issue}")
-    for warning in placeholder_warnings(deck) + accessibility_warnings(deck) + word_fit_warnings(deck) + design_warnings:
+    warnings = placeholder_warnings(deck) + accessibility_warnings(deck) + word_fit_warnings(deck) + design_warnings
+    for warning in warnings:
         print(f"[WARN] {warning}")
-    print(f"[{'OK' if not issues else 'FAIL'}] Typography QA ({mode}): {len(issues)} issue(s)")
+    label = "" if deck.name == "presentation.pptx" else f", {deck.name}"
+    print(f"[{'OK' if not issues else 'FAIL'}] Typography QA ({mode}{label}): {len(issues)} issue(s)")
+    if checks is not None:
+        checks["typography"] = qa_check("failed" if issues else "passed", errors=len(issues), warnings=len(warnings))
     return 0 if not issues else 1
 
 
@@ -257,77 +272,185 @@ def cmd_digest(workspace: Path) -> int:
     return 0
 
 
-def cmd_html_qa(workspace: Path) -> None:
+def cmd_html_qa(workspace: Path, deck: Optional[Path] = None, checks: Optional[Dict[str, object]] = None) -> None:
     """D-048 X1: screenshot and measure the HTML deck; findings are warnings for the reviewer."""
     from html_qa import BrowserUnavailable, findings, html_qa
 
-    deck = workspace / "output" / "presentation.html"
+    deck = deck or workspace / "output" / "presentation.html"
     if not deck.exists():
         return
+    checks = checks if checks is not None else {}
     try:
         report = html_qa(deck, workspace / "renders" / "html")
     except BrowserUnavailable as exc:
-        print(f"[WARN] {exc}; open output/presentation.html and check every slide yourself.")
+        print(f"[WARN] {exc}; open {deck.name} and check every slide yourself.")
+        checks["html_qa"] = qa_check("not_run", str(exc))
         return
     except (RuntimeError, subprocess.TimeoutExpired) as exc:
         print(f"[WARN] HTML QA failed: {exc}")
+        checks["html_qa"] = qa_check("not_run", f"HTML QA could not run: {exc}")
         return
     issues = findings(report)
     for line in issues:
         print(f"[WARN] {line}")
+    slides = json.loads(report.read_text(encoding="utf-8")).get("slides") or []
+    shot = sum(1 for s in slides if "no screenshot written" not in (s.get("issues") or []))
+    if slides and not shot:
+        print(f"[WARN] HTML QA wrote no screenshot; open {deck.name} and check every slide yourself.")
+        checks["html_qa"] = qa_check("not_run", "the browser wrote no screenshot", slides=len(slides))
+        return
     print(f"[OK] HTML QA screenshots written to {report.parent} ({len(issues)} finding(s))")
+    checks["html_qa"] = qa_check("passed", warnings=len(issues), slides=len(slides), screenshots=shot, folder="renders/html")
 
 
-def cmd_qa(workspace: Path) -> int:
-    from render_qa_pngs import RendererUnavailable, render_qa_pngs
-    from render_qa_pngs import read_spec_digest_from_pptx
+QA_STATUS = "qa_status.json"
+PRIMARY_DECK = "presentation.pptx"
+LIVE_REVEAL_DECK = "presentation_live_reveal.pptx"
+
+
+def renders_dir_for(workspace: Path, deck: Path) -> Path:
+    """`renders/` for the standard deck; `renders/live_reveal/` (and so on) for every other deck."""
+    if deck.name == PRIMARY_DECK:
+        return workspace / "renders"
+    stem = deck.stem[len("presentation_"):] if deck.stem.startswith("presentation_") else deck.stem
+    return workspace / "renders" / stem
+
+
+def qa_deck(workspace: Path, deck: Path, checks: Dict[str, object], required: bool) -> int:
+    """Typography, renders and text bounds of one .pptx; every outcome is recorded in `checks` (D-118)."""
+    import yaml
+    from pptx_qa import reveal_plan_findings
     from pptx_renderer import load_spec_from_path
+    from render_qa_pngs import RendererUnavailable, read_spec_digest_from_pptx, render_qa_pngs
     from spec_digest import spec_sha256
 
-    pptx = workspace / "output" / "presentation.pptx"
-    if not pptx.exists():
-        print(f"[ERROR] {pptx} not found; run `deckctl.py build` first.", file=sys.stderr)
-        return 2
     spec_path = workspace / "artifacts" / "slide_spec.yaml"
-    if not spec_path.exists() or read_spec_digest_from_pptx(pptx) != spec_sha256(load_spec_from_path(spec_path)):
-        print("[ERROR] PPTX is stale or has unknown provenance; rebuild from the current slide spec before QA.")
-        return 2
-    rc = cmd_typography(workspace)
+    if not spec_path.exists() or read_spec_digest_from_pptx(deck) != spec_sha256(load_spec_from_path(spec_path)):
+        checks["spec_digest"] = qa_check("failed", "built from another version of the slide spec, or of unknown provenance")
+        for name in ("typography", "render", "text_bounds"):
+            checks[name] = qa_check("not_run", "the deck does not match the current slide spec")
+        if required:
+            print(f"[ERROR] {deck.name} is stale or has unknown provenance; rebuild from the current slide spec before QA.")
+            return 2
+        rebuild = "build --live-reveal" if deck.name == LIVE_REVEAL_DECK else "build"
+        print(f"[WARN] {deck.name} is from an older build and was not checked: rebuild it ({rebuild}) or delete it before anyone presents it.")
+        return 0
+    checks["spec_digest"] = qa_check("passed")
+    rc = cmd_typography(workspace, deck, checks)
+    primary = workspace / "output" / PRIMARY_DECK
+    if deck.name == LIVE_REVEAL_DECK and primary.exists():
+        spec = yaml.safe_load(spec_path.read_text(encoding="utf-8")) or {}
+        errors, warnings = reveal_plan_findings(primary, deck, spec)
+        for msg in errors:
+            print(f"  ERROR: {msg}")
+        for msg in warnings:
+            print(f"[WARN] {msg}")
+        checks["reveal_plan"] = qa_check("failed" if errors else "passed", errors=len(errors), warnings=len(warnings))
+        rc = max(rc, 1 if errors else 0)
+    renders = renders_dir_for(workspace, deck)
     try:
-        manifest = render_qa_pngs(pptx, workspace / "renders")
+        manifest = render_qa_pngs(deck, renders)
     except RendererUnavailable as exc:
+        if deck.name != PRIMARY_DECK:
+            print(f"[WARN] {deck.name} was not rendered (no PowerPoint or LibreOffice); open it and step through every slide.")
+            checks["render"] = qa_check("not_run", "no slide renderer: neither PowerPoint nor LibreOffice is available")
+            checks["text_bounds"] = qa_check("not_run", "no PowerPoint render to measure")
+            return rc
         # D-044: the deck stands; previews are labelled and never count as G4 evidence
         from html_renderer import export_slide_pngs
 
-        export_slide_pngs(load_spec_from_path(spec_path), workspace / "renders")
+        export_slide_pngs(load_spec_from_path(spec_path), renders)
         print(f"[WARN] {exc}")
         print(
             "[WARN] renders/ holds Pillow previews (render_source: pillow_preview), not images of the .pptx. "
             "They are NOT G4 evidence: tell the user and ask them to open output/presentation.pptx and check every slide."
         )
-        cmd_html_qa(workspace)
+        checks["render"] = qa_check("not_run", f"{exc} Pillow previews were written instead; they are not G4 evidence.", render_source="pillow_preview")
+        checks["text_bounds"] = qa_check("not_run", "no PowerPoint render to measure")
         return rc
     except RuntimeError as exc:
         print(f"[ERROR] {exc}", file=sys.stderr)
+        checks["render"] = qa_check("failed", str(exc))
+        checks["text_bounds"] = qa_check("not_run", "no render to measure")
         return 2
-    source = json.loads(manifest.read_text(encoding="utf-8")).get("render_source")
-    print(f"[OK] QA renders written to {workspace / 'renders'} ({manifest.name}, {source})")
-    rc = max(rc, cmd_text_bounds(workspace))
-    cmd_html_qa(workspace)
+    info = json.loads(manifest.read_text(encoding="utf-8"))
+    source = info.get("render_source")
+    print(f"[OK] QA renders written to {renders} ({manifest.name}, {source})")
+    folder = renders.relative_to(workspace).as_posix() if renders.is_relative_to(workspace) else str(renders)
+    checks["render"] = qa_check("passed", render_source=source, renderer=info.get("renderer"), slides=info.get("slide_count"), folder=folder)
+    return max(rc, cmd_text_bounds(workspace, deck, renders, checks, source))
+
+
+def qa_targets(workspace: Path, target: Optional[Path]) -> Tuple[List[Path], Optional[Path]]:
+    """(.pptx decks, HTML deck) to check: `--target` alone, else every .pptx the last build recorded and the HTML deck."""
+    out = workspace / "output"
+    if target is not None:
+        path = target if target.exists() or target.is_absolute() else out / target
+        return ([], path) if path.suffix.lower() == ".html" else ([path], None)
+    names = sorted(n for n in recorded_outputs(out) if n != PRIMARY_DECK and n.lower().endswith(".pptx") and (out / n).exists())
+    html = out / "presentation.html"
+    return [out / PRIMARY_DECK] + [out / n for n in names], (html if html.exists() else None)
+
+
+def write_qa_status(workspace: Path, status: Dict[str, object], rc: int) -> None:
+    """Write `renders/qa_status.json` and say in the terminal which checks did not run, and why."""
+    status["exit_code"] = rc
+    renders = workspace / "renders"
+    renders.mkdir(parents=True, exist_ok=True)
+    (renders / QA_STATUS).write_text(json.dumps(status, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    counts = {"passed": 0, "failed": 0, "not_run": 0}
+    skipped = []
+    for name, checks in status["files"].items():  # type: ignore[union-attr]
+        for check, entry in checks.items():
+            counts[entry["status"]] += 1
+            if entry["status"] == "not_run":
+                skipped.append(f"{name} {check}: {entry.get('reason', '')}")
+    print(f"[INFO] QA status in renders/{QA_STATUS}: {counts['passed']} passed, {counts['failed']} failed, {counts['not_run']} not run.")
+    for line in skipped:
+        print(f"    not run: {line}")
+
+
+def cmd_qa(workspace: Path, target: Optional[Path] = None) -> int:
+    """QA every deck of the last build (D-118) and write `renders/qa_status.json`: per file and check, `passed`, `failed`
+    or `not_run` with the reason. Exit codes are unchanged: 2 stale, missing or unrenderable, 1 check errors, else 0."""
+    decks, html = qa_targets(workspace, target)
+    for path in decks + ([html] if html is not None else []):
+        if not path.exists():
+            hint = "" if target is not None else "; run `deckctl.py build` first"
+            print(f"[ERROR] {path} not found{hint}.", file=sys.stderr)
+            return 2
+    files: Dict[str, Dict[str, object]] = {}
+    status: Dict[str, object] = {"generated_at": datetime.now().astimezone().isoformat(timespec="seconds"), "files": files}
+    rc = 0
+    for deck in decks:
+        result = qa_deck(workspace, deck, files.setdefault(deck.name, {}), required=target is not None or deck.name == PRIMARY_DECK)
+        rc = max(rc, result)
+        if result == 2 and deck.name == PRIMARY_DECK:
+            write_qa_status(workspace, status, rc)
+            return rc
+    if html is not None:
+        cmd_html_qa(workspace, html, files.setdefault(html.name, {}))
+    write_qa_status(workspace, status, rc)
     return rc
 
 
-def cmd_text_bounds(workspace: Path) -> int:
+def cmd_text_bounds(
+    workspace: Path, deck: Optional[Path] = None, renders: Optional[Path] = None,
+    checks: Optional[Dict[str, object]] = None, render_source: Optional[str] = None,
+) -> int:
     """D-113: TB1-TB5 from the text bounds PowerPoint measured; without them the overlap flag stays the reviewer's."""
     import yaml
     from text_bounds_qa import findings, load_bounds
 
-    bounds = load_bounds(workspace / "renders", workspace / "output" / "presentation.pptx")
+    deck = deck or workspace / "output" / PRIMARY_DECK
+    checks = checks if checks is not None else {}
+    bounds = load_bounds(renders or workspace / "renders", deck)
     if bounds is None:
         print(
             "[WARN] No text bounds from PowerPoint (rendered with LibreOffice, or on macOS): clipping and overlap are not "
             "machine-checked; inspect every render yourself before setting rendered_png_qa.zero_text_overlap_or_clipping."
         )
+        checks["text_bounds"] = qa_check("not_run", f"only PowerPoint on Windows measures text bounds (renderer: {render_source or 'unknown'})")
         return 0
     spec_path = workspace / "artifacts" / "slide_spec.yaml"
     spec = (yaml.safe_load(spec_path.read_text(encoding="utf-8")) or {}) if spec_path.exists() else {}
@@ -343,6 +466,9 @@ def cmd_text_bounds(workspace: Path) -> int:
             print(f"    slide {n}: {left} | {right}")
     frames = len(bounds.get("frames") or [])
     print(f"[{'OK' if not found['errors'] else 'FAIL'}] Text geometry (PowerPoint bounds, {frames} text frames): {len(found['errors'])} error(s)")
+    checks["text_bounds"] = qa_check(
+        "failed" if found["errors"] else "passed", errors=len(found["errors"]), warnings=len(found["warnings"]), frames=frames
+    )
     return 0 if not found["errors"] else 1
 
 
@@ -497,8 +623,9 @@ def main() -> int:
     p = sub.add_parser("build", help="Compile .pptx and .html, then render QA PNGs from the .pptx.")
     p.add_argument("--workspace", type=Path, required=True)
     p.add_argument("--live-reveal", action="store_true", help="Also write a progressive-reveal deck for live delivery.")
-    p = sub.add_parser("qa", help="Check .pptx typography, render QA PNGs from output/presentation.pptx, then check the HTML deck.")
+    p = sub.add_parser("qa", help="Check every deck of the last build (typography, renders, text bounds, HTML) and write renders/qa_status.json.")
     p.add_argument("--workspace", type=Path, required=True)
+    p.add_argument("--target", type=Path, help="Check only this file (a name in output/, or a path).")
     p = sub.add_parser("digest", help="Print the content digest of artifacts/slide_spec.yaml (the finish pass records it first).")
     p.add_argument("--workspace", type=Path, required=True)
     p = sub.add_parser("smoke", help="Build the bundled quickstart example end to end.")
@@ -520,7 +647,7 @@ def main() -> int:
     if args.command == "build":
         return cmd_build(args.workspace, args.live_reveal)
     if args.command == "qa":
-        return cmd_qa(args.workspace)
+        return cmd_qa(args.workspace, args.target)
     if args.command == "digest":
         return cmd_digest(args.workspace)
     return cmd_smoke(args.keep)

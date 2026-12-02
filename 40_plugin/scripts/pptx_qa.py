@@ -401,6 +401,49 @@ def inspect_pptx_diagrams(pptx_path: Path) -> List[str]:
     return issues
 
 
+def _slide_texts(slide: Any) -> set:
+    texts = set()
+    for shape in slide.shapes:
+        if shape.has_text_frame:
+            texts.update(t for p in shape.text_frame.paragraphs if (t := " ".join(p.text.split())))
+    return texts
+
+
+def _chart_count(slide: Any) -> int:
+    return sum(1 for shape in slide.shapes if getattr(shape, "has_chart", False) and shape.has_chart)
+
+
+def reveal_plan_findings(standard_path: Path, reveal_path: Path, spec: Dict[str, Any]) -> tuple:
+    """(errors, warnings) for the live-reveal deck (D-118): one slide per reveal step where the plan has two or more
+    steps, one slide otherwise, and the last step of each expanded slide shows every text and chart of the full slide."""
+    standard = list(Presentation(str(standard_path)).slides)
+    reveal = list(Presentation(str(reveal_path)).slides)
+    planned = []
+    for s in list(spec.get("slides") or []) + list(spec.get("appendix_slides") or []):
+        pr = s.get("progressive_reveal") or {}
+        steps = pr.get("reveal_steps") or []
+        planned.append((str(s.get("slide_id", "?")), len(steps) if pr.get("enabled") and len(steps) >= 2 else 1))
+    lead = len(standard) - len(planned)  # the unnumbered title slide, when the deck has one
+    expected = lead + sum(n for _, n in planned)
+    if lead < 0 or len(reveal) != expected:
+        return [f"{reveal_path.name} [D-118]: {len(reveal)} slides, but the reveal plan gives {expected}; rebuild with --live-reveal."], []
+    warnings: List[str] = []
+    pos = lead
+    for i, (slide_id, n) in enumerate(planned):
+        pos += n
+        if n < 2:
+            continue
+        full, last = standard[lead + i], reveal[pos - 1]
+        missing = sorted(_slide_texts(full) - _slide_texts(last))
+        if missing or _chart_count(last) < _chart_count(full):
+            shown = "; ".join(f"'{m[:40]}'" for m in missing[:3]) or "a chart"
+            warnings.append(
+                f"{slide_id} [D-118]: the last reveal step does not show the complete slide (missing {shown}); "
+                "make the final step show everything the audience keeps on screen."
+            )
+    return [], warnings
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Typography and decoration QA on a compiled .pptx (PRIN-DSN-005, ANTI-DSN-002).")
     parser.add_argument("--pptx", type=Path, required=True)

@@ -56,7 +56,7 @@ Order the surviving insights around the audience's tension:
 1. **Model:** `five_part_arc` (Plot, Rising Action, Climax, Falling Action, Resolution) for 6–15 slides; `story_mountain` (Plot, Twist, Ending) for ≤ 5.
 2. **Plot (1–2):** shared, neutral baseline and credibility, attacking nobody's past work.
 3. **Rising Action (2–3):** build the evidence slice by slice *before* any indictment of the status quo (evidence before indictment, `PAT-STR-001`). Merge two slides that make halves of one point (e.g. coverage gaps + agency spend) into one (`PAT-STR-002`).
-4. **Climax (1–2):** the unhedged peak, matched to the room's values — the human or operational peak and the financial or strategic bleed.
+4. **Climax (1–2):** the unhedged peak, matched to the room's values. With `objective: decision`, the human or operational peak and the financial or strategic bleed. With `shared_understanding` (`D-119`), `principal_finding`, `applies_to` (population, setting or period) and `open_question` (what the evidence does not settle); name a cost or cause only when an input measures it.
 5. **Falling Action (2–3):** land the indictment here (`withheld_indictment_slide_number`). Only when the brief maps skeptics, give each mapped skeptic an answer slide (`skeptic_objection_slides[]`, e.g. combined savings for the CFO, "evolve, not repeal" for the policy author). With `resistance_assessment: none_identified`, leave `skeptic_objection_slides: []` and add no defensive framing (`D-035`).
 0. **Answer first (`PAT-STR-004`, `D-075`):** record `opening_summary: {enabled, reason}`.
    - It is on by default for `standalone` or `hybrid` decks with `resistance_assessment: none_identified`, and off for `live`. The owner can switch it at G2.
@@ -85,7 +85,7 @@ Put only the numbered Pass 2 titles in Section 3 and read them as one paragraph:
 ## Self-audit (`CHK-REV-001` Part B)
 
 - **G2.1** pruning logged; no data-hygiene slide in the main sequence, and method slides only under the `D-046` exception.
-- **G2.2** every slide has an `arc_stage`; `climax_design` carries unhedged human/operational and financial stakes.
+- **G2.2** every slide has an `arc_stage`; `climax_design` carries unhedged human/operational and financial stakes (`decision`) or the principal finding, where it applies and the open question (`shared_understanding`).
 - **G2.3** `evidence_before_indictment_verified: true`; `consolidated_arguments[]` and `skeptic_objection_slides[]` mapped.
 - **G2.4** Section 3 readout tells the whole story.
 - **G2.5** no topic labels or chart narration.

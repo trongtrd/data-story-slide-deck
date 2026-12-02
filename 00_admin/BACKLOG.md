@@ -116,6 +116,40 @@ Detailed existing implementation gaps remain listed below; this sequence does no
   - **Owner action:** spot-check the re-cast cards listed in the P7.2 handoff (`D-024`). Done 2026-11-08 (`D-100`).
 - [x] **P7.3 (Human-Facing Documentation & Release Readiness):** done 2026-11-08: root `README.md` rewritten (how it works, quickstart per platform, gallery of eight QA renders, tested vs. untested limitations, repository map); new `50_evals/README.md` (eval guide); `40_plugin/README.md` lists `deck-finisher`, names the real marketplace, and describes HTML screenshots correctly. Revisit the limitations after each platform test. The root README was redesigned later the same day (`D-102`); the limitations table now lives in `40_plugin/README.md`.
 
+### Maintainer feedback patch before `v0.1.0` (`D-118`; feedback in `50_evals/reports/2026-12-01_maintainer-feedback.md`)
+
+Order: F1 first (code only, no card); F2 and F3 start with card drafts for one owner batch review, and their skill text changes only after the cards are accepted (`D-004`); F4 runs after all three.
+
+Card drafts for F2 and F3 (2026-12-03): `50_evals/reports/2026-12-03_d118-card-revisions-for-review.md` (R1, R2), awaiting the owner. The live cards stay `accepted` until then: a `draft` status would drop them from the plugin bundle and fail the skill lint. The validator already warns on a focal non-significant estimate; F3 turns that warning into the error of `D-118` §5 (no benchmark or the quickstart raises it today).
+
+- [x] **F0 — Records:** done 2026-12-02. `D-118` written; feedback copied; fix the stale "Codex has not yet been confirmed" line in `50_evals/README.md` (`D-115`).
+- [x] **F1 — QA covers every output and reports per-check status (items 8, 9):** done 2026-12-02; also a `reveal_plan` check (one slide per step, last step shows the full slide) and a fix found on the way: `html_qa` wrote no screenshot when `--workspace` was relative, yet reported OK (now absolute paths, and `not_run` when no screenshot exists). Suite: regression 244/244.
+  - `deckctl.py qa [--target FILE]`: without `--target`, check every `.pptx` and `.html` in `output/build_manifest.json`; each `.pptx` gets its own digest check, typography, renders (`renders/` for the standard deck, `renders/live_reveal/` for the reveal deck) and text bounds.
+  - Write `renders/qa_status.json`: per file, per check (`spec_digest`, `typography`, `render`, `text_bounds`, `html_qa`) a `status` of `passed`, `failed` or `not_run`, a `reason` and the renderer used. Exit codes unchanged.
+  - `deck-reviewer` cites `qa_status.json` in the G4 audit and states `not_run` checks by name; `deck-builder` notes that a `--live-reveal` build is checked too.
+  - Tests: a two-slide fixture with a staged chart built with `--live-reveal` yields entries for both decks; without PowerPoint, `text_bounds` is `not_run` with a reason; a stale reveal deck fails its digest check.
+- [x] **F2 — Research climax (item 5):** done 2026-12-03 (`D-119`): card, `CHK-REV-001`, storyline schema, `validate_storyline`, `deck-storyline-builder`; tests `PrimaryEstimateAndResearchClimax`.
+  - Card draft: revise `PRIN-STR-003` (and `CHK-REV-001` where it repeats G2.2) for `shared_understanding`: `principal_finding`, `applies_to`, `open_question`; status back to `draft`.
+  - After acceptance: `validate_storyline` reads `action_contract.objective` from the sibling `context_brief.md`; `shared_understanding` requires the three fields and drops `financial_or_strategic_peak`; `decision` unchanged. `deck-storyline-builder` Step 3 and G2.2 text follow.
+  - Tests: the feedback's survey case ("difficulty peaks at additional documents; the survey did not establish why") passes G2 with no cost or cause; a `decision` storyline without a financial peak still fails.
+- [x] **F3 — Primary estimate may be focal (item 4):** done 2026-12-03 (`D-119`): card, slide-spec and brief schemas, the existing focal-noise warning now an error, hedged-title and one-primary warnings (the hedged-title check runs only when the primary estimate is uncertain), four skills; tests in the same class.
+  - Card draft: revise `PRIN-VIS-006`: the estimate answering the primary research question takes visual priority with its magnitude and interval, and the title states the uncertainty; other non-significant estimates stay in the context tier. Status back to `draft`.
+  - After acceptance, validator: error when a focal data point's ledger entry is `not_significant` and the slide lacks `claim_evidence_contract.answers_primary_question: true`; error when that flag is set and the point has no `ci_low`/`ci_high`; warning when the title has no uncertainty wording (EN and VI lists); warning when more than one slide sets the flag.
+  - Skills: `deck-visual-planner` model-estimate rule, `deck-builder` rule 6, `deck-reviewer` G4.8; `deck-context-griller` records the primary research question for research decks.
+  - Tests: the feedback's case (primary estimate with an interval across zero, plus a significant secondary estimate) passes with the flag and hedged title; each error and warning above fires on its own fixture.
+- [ ] **F4 — Verify and release `v0.1.0-rc2`:** lint, negative, regression, runs ×6, sync, audit; benchmarks and the accepted pilot raise no new error; commit (owner approval); `publish_public.py --push` and the `v0.1.0-rc2` pre-release (owner authorization); CI on three OSes; update the pre-release note in `README.md`, `README.vi.md` and the `40_plugin/README.md` status table together.
+- [ ] **F5 — Owner hardware checks on rc2**, then tag `v0.1.0` (see P7-B1).
+
+### `v0.2` outline from the same feedback (grill when the cycle starts)
+
+- [ ] Item 1: three representative sample slides rendered at G3 (sparse, typical chart, hardest layout); decisions recorded in the spec; draft-preview build without a G3 stamp, clearly labelled.
+- [ ] Item 2: layout-level typography in the finisher (type scale, line spacing by text role, title-to-content gap) with before/after on three slides.
+- [ ] Item 3: redesign entry point for an approved `.pptx` (inventory, preserve list, top three design problems, change summary proving figures, notes and editable charts intact).
+- [ ] Items 6-7: per-metric `denominator`/`base_population`, `reference_period`, `weighting`; an end-to-end run on raw sources (PDF with preliminary figures, workbook with revised figures that reverse a ranking), repeated, failures reported. Needs the test set first.
+- [ ] Item 10: after a hand edit to embedded chart data, list the title, summary and notes that depend on that chart; keep the user's copy.
+- [ ] Item 11: chart-label reading test (long Vietnamese procedure names, near-coincident line endpoints, tiny stacked segments) with retrieval questions at presentation size.
+- [ ] The feedback's six-slide blind user test (current vs revised) for the next release.
+
 ## Discovered During P7.0–P7.2 (fold into P7.3 or later)
 
 - [ ] **Platform verification (release blocker):**

@@ -19,7 +19,7 @@
 | Check ID | Rule Enforced | Schema Field(s) & Section Enforcing the Check |
 |---|---|---|
 | **`G2.1` Analyst-Process Pruning** (`PRIN-STR-002`, `ANTI-AI-002`) | Main slide sequence excludes project chronology, data cleaning steps, rejected options, and non-decisive breakdowns. When the audience assesses the method (`D-046`), data, method and limitations content sits in the main deck or the appendix, or `methods_omitted_reason` says why not. | `pruned_analyst_artifacts[]` + Section 1 (`Analyst-Process Pruning Log`) |
-| **`G2.2` Complete `Narrative Arc` Mapping** (`PRIN-STR-003`, `ANTI-STR-001`) | Every slide is mapped to `Plot`, `Rising Action`, `Climax`, `Falling Action`, or `Resolution` (or `Story Mountain` for $\le 5$ slides), with an unhedged human/financial `Climax` tailored to the room. | `narrative_architecture.arc_model`, `narrative_architecture.climax_design`, `slides[].arc_stage` + Section 2 |
+| **`G2.2` Complete `Narrative Arc` Mapping** (`PRIN-STR-003`, `ANTI-STR-001`) | Every slide is mapped to `Plot`, `Rising Action`, `Climax`, `Falling Action`, or `Resolution` (or `Story Mountain` for $\le 5$ slides), with an unhedged `Climax` tailored to the room: human/financial stakes for `decision`, principal finding, scope and open question for `shared_understanding` (`D-119`). | `narrative_architecture.arc_model`, `narrative_architecture.climax_design`, `slides[].arc_stage` + Section 2 |
 | **`G2.3` Evidence-Before-Indictment Sequencing** (`PAT-STR-001`, `PAT-STR-002`) | Rising-action evidence precedes overarching status-quo indictments when skeptics exist; split arguments are consolidated for momentum; explicit skeptic-reframe slide appears in `Falling Action` only when skeptics are mapped; with `resistance_assessment: none_identified` the list is empty (`D-035`). | `narrative_architecture.withheld_indictment_slide`, `narrative_architecture.consolidated_arguments[]`, `narrative_architecture.skeptic_objection_slides[]` + Section 2 |
 | **`G2.4` `Horizontal Logic` Verification** (`PRIN-STR-004`) | Reading only the ordered list of `Takeaway Titles` from Slide 1 to Slide $N$ tells the complete story and proves the `Big Idea` without inspecting slide bodies. | `horizontal_logic_backbone[]` + Section 3 (`Standalone Horizontal Logic Readout`) |
 | **`G2.5` Actionable Insight Over Chart Narration** (`PRIN-TTL-001`, `ANTI-TTL-001`) | Zero noun-phrase topic labels ("Background", "Q3 Data") and zero passive descriptions of chart geometry ("X went up in Q3"); every title states an implication, consequence, or action. | `slides[].so_what_implication`, `slides[].is_chart_narration: false`, `slides[].is_topic_label: false` + Section 4 |
@@ -80,6 +80,10 @@ narrative_architecture:
     slide_numbers: [6, 7]
     human_or_operational_peak: "<Unhedged human/operational pain>"
     financial_or_strategic_peak: "<Quantified financial bleed>"
+    # objective: shared_understanding (D-119) uses these three instead of the two peaks above (financial peak optional):
+    # principal_finding: "<The result, as strongly as the evidence allows>"
+    # applies_to: "<Population, setting or period the finding holds for>"
+    # open_question: "<What the evidence does not settle: cause, size or trend>"
   skeptic_objection_slides:      # only for skeptics mapped in context_brief.md; [] otherwise (D-035)
     - slide_number: 9
       target_skeptic: "<Name/Role from context_brief.md>"
