@@ -16,12 +16,13 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    env:
-      CLAUDE_CONFIG_DIR: ${{ runner.temp }}/claude-profile
     defaults:
       run:
         shell: bash
     steps:
+      - name: Fresh Claude Code profile
+        run: echo "CLAUDE_CONFIG_DIR=${{ runner.temp }}/claude-profile" >> "$GITHUB_ENV"
+
       - uses: actions/setup-node@v5
         with:
           node-version: "24"
