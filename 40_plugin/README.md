@@ -22,11 +22,11 @@ Seven agent skills that turn a report and its data into a story-driven deck with
 
 **Claude Code** (from the repository marketplace):
 ```bash
-claude plugin marketplace add trongtrd/data-story-slide-deck
+claude plugin marketplace add https://github.com/trongtrd/data-story-slide-deck.git#marketplace
 claude plugin install data-story-slide-deck@data-story-slide-deck
 python ~/.claude/plugins/…/data-story-slide-deck/install.py --deps-only   # or run install.py from a clone
 ```
-The skills appear as `data-story-slide-deck:deck-orchestrator` and so on. On first use, `deckctl.py` tells you if the Python environment is missing.
+The `marketplace` branch holds only the marketplace file and points at this folder on `main`; Claude Code on Windows cannot add the full repository (`EPERM`, `D-117`). The skills appear as `data-story-slide-deck:deck-orchestrator` and so on. On first use, `deckctl.py` tells you if the Python environment is missing.
 
 **Codex and Antigravity** (from a clone of the repository):
 ```bash
@@ -80,7 +80,7 @@ This is a pre-release (`v0.1.0-rc1`). What has and has not been tested:
 | Evaluation suite and clean install | Verified | CI on Ubuntu, Windows and macOS (Python 3.12) |
 | PowerPoint 16 on Windows 11 | Verified | Six decks opened, edited, saved, reopened and exported; 37 of 37 native charts intact |
 | Agent runs | Partly | Three decks built end to end from a real survey report (two on Antigravity, one on ZCode); rubric scores of 9, 11 and 15 out of 20. See [`50_evals/README.md`](../50_evals/README.md). |
-| `claude plugin install` on a clean profile | Partly | Windows 11, Claude Code 2.1.280, fresh profile (2026-11-25): `marketplace add trongtrd/data-story-slide-deck` stops with `EPERM` while renaming its cache folder (four tries; another repository adds fine). Adding a local clone instead, then `install`, works: plugin 0.1.0 enabled with all seven skills. macOS and Linux not yet tried. |
+| `claude plugin install` on a clean profile | Partly | Windows 11, Claude Code 2.1.280, fresh profiles (2026-12-02): `marketplace add https://github.com/trongtrd/data-story-slide-deck.git#marketplace` then `install` works 3 of 3 times: plugin 0.1.0 enabled with all seven skills. Adding the full repository fails on Windows with `EPERM` once it holds more than about 160 files, hence the one-file branch. macOS and Linux not yet tried. |
 | Codex skill discovery | Verified | Windows 11, Codex CLI 0.162.1, fresh `CODEX_HOME` (2026-11-25): `codex plugin marketplace add trongtrd/data-story-slide-deck` and `codex plugin add data-story-slide-deck@data-story-slide-deck` install plugin 0.1.0, and all seven skills appear in the prompt Codex shows the model. |
 | PowerPoint on macOS, including QA rendering through it | Not yet tested | The automation that exports QA images from PowerPoint on a Mac is untested. |
 | Projection on a real projector | Not yet tested | No deck has been shown on a real projector. |

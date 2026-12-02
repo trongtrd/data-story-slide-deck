@@ -7,7 +7,7 @@ What it does:
      and installs `requirements.txt` into it. `deckctl.py` switches to this environment by itself.
   2. Copies this plugin to `$DATA_STORY_SLIDE_DECK_HOME/plugin` so skills have a stable root.
   3. Registers the seven `deck-*` skills with the chosen agents:
-       claude-code   `claude plugin marketplace add <repo>` + `claude plugin install data-story-slide-deck@data-story-slide-deck`
+       claude-code   `claude plugin marketplace add <repo>#marketplace` + `claude plugin install data-story-slide-deck@data-story-slide-deck`
                      (needs the `claude` CLI and a clone of the repository; otherwise prints the commands)
        codex         skills copied to `~/.agents/skills/` (user) or `<project>/.agents/skills/` (project)
        antigravity   skills copied to `~/.gemini/config/skills/` (user; also `~/.gemini/antigravity/skills/` when that
@@ -156,7 +156,7 @@ def claude_code(scope: str, dry_run: bool, uninstall: bool) -> None:
         ]
     else:
         log("  This copy is not inside the repository clone, so there is no marketplace to add.")
-        log("  Install from GitHub instead:  claude plugin marketplace add <owner>/<repo>  then  claude plugin install data-story-slide-deck@data-story-slide-deck")
+        log("  Install from GitHub instead:  claude plugin marketplace add https://github.com/trongtrd/data-story-slide-deck.git#marketplace  then  claude plugin install data-story-slide-deck@data-story-slide-deck")
         raise SystemExit("[ERROR] Claude registration was not completed: repository marketplace is missing.")
     if claude is None:
         log("  `claude` CLI not found. Run these commands yourself:")

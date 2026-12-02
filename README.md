@@ -11,7 +11,7 @@
 Seven agent skills with installers for Claude Code, Codex, Antigravity and ZCode. They follow the *storytelling with data* (SWD) approach and stop at four checkpoints where you approve the work. The output is a PowerPoint file with **native, editable charts**, plus an HTML version. Every number on a chart is checked against your input files.
 
 > [!NOTE]
-> **Pre-release (`v0.1.0-rc1`).** On Windows, adding the Claude Code marketplace straight from GitHub currently fails (use a local clone, below). Not yet tested: the Claude Code install on macOS and Linux, PowerPoint on macOS, projection on a real projector, and Excel's chart-data window. What has been tested is listed in [Status and limitations](./40_plugin/README.md#status-and-limitations).
+> **Pre-release (`v0.1.0-rc1`).** Not yet tested: the Claude Code install on macOS and Linux, PowerPoint on macOS, projection on a real projector, and Excel's chart-data window. What has been tested is listed in [Status and limitations](./40_plugin/README.md#status-and-limitations).
 
 [Quickstart](#quickstart) · [Why this exists](#why-this-exists) · [Gallery](#gallery) · [How it works](#how-it-works) · [Is this for you?](#is-this-for-you) · [FAQ](#faq) · [Tiếng Việt](./README.vi.md)
 
@@ -36,7 +36,7 @@ You get `demo/output/presentation.pptx` (open it and click a chart: the data is 
 
 | Agent | Install |
 |---|---|
-| **Claude Code** | `claude plugin marketplace add trongtrd/data-story-slide-deck`, then `claude plugin install data-story-slide-deck@data-story-slide-deck`. On Windows the first command currently stops with `EPERM`; from a clone, run `claude plugin marketplace add ./data-story-slide-deck` instead. |
+| **Claude Code** | `claude plugin marketplace add https://github.com/trongtrd/data-story-slide-deck.git#marketplace`, then `claude plugin install data-story-slide-deck@data-story-slide-deck`. The `#marketplace` branch holds only the marketplace file, which Claude Code on Windows needs (the full repository fails there with `EPERM`). |
 | **Codex** | `codex plugin marketplace add trongtrd/data-story-slide-deck`, then `codex plugin add data-story-slide-deck@data-story-slide-deck`; or `python 40_plugin/install.py` from a clone. |
 | **Antigravity** | `python 40_plugin/install.py` from a clone. |
 | **ZCode** | `python 40_plugin/install.py --target zcode` from a clone. |

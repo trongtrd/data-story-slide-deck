@@ -11,7 +11,7 @@
 Bảy skill cho agent (Claude Code, Codex, Antigravity, ZCode) theo cách làm *storytelling with data* (SWD). Agent dừng ở bốn điểm kiểm tra để bạn duyệt. Kết quả là file PowerPoint với **biểu đồ gốc, sửa được dữ liệu**, kèm bản HTML. Mọi con số trên biểu đồ đều được đối chiếu với file đầu vào của bạn.
 
 > [!NOTE]
-> **Bản pre-release (`v0.1.0-rc1`).** Trên Windows, lệnh thêm marketplace của Claude Code thẳng từ GitHub hiện bị lỗi (dùng bản clone, xem bên dưới). Những gì đã và chưa kiểm thử nằm ở [Status and limitations](./40_plugin/README.md#status-and-limitations).
+> **Bản pre-release (`v0.1.0-rc1`).** Những gì đã và chưa kiểm thử nằm ở [Status and limitations](./40_plugin/README.md#status-and-limitations).
 
 ## Thử ngay, không cần agent (khoảng một phút)
 
@@ -30,7 +30,7 @@ Bạn nhận được `demo/output/presentation.pptx` (mở ra, bấm vào biể
 
 | Agent | Cài đặt |
 |---|---|
-| **Claude Code** | `claude plugin marketplace add trongtrd/data-story-slide-deck`, rồi `claude plugin install data-story-slide-deck@data-story-slide-deck`. Trên Windows lệnh đầu hiện báo `EPERM`; khi đó clone repo và chạy `claude plugin marketplace add ./data-story-slide-deck`. |
+| **Claude Code** | `claude plugin marketplace add https://github.com/trongtrd/data-story-slide-deck.git#marketplace`, rồi `claude plugin install data-story-slide-deck@data-story-slide-deck`. Nhánh `#marketplace` chỉ chứa file marketplace, cần cho Claude Code trên Windows (repo đầy đủ báo lỗi `EPERM` ở đó). |
 | **Codex** | `codex plugin marketplace add trongtrd/data-story-slide-deck`, rồi `codex plugin add data-story-slide-deck@data-story-slide-deck`; hoặc `python 40_plugin/install.py` từ bản clone. |
 | **Antigravity** | `python 40_plugin/install.py` từ bản clone. |
 | **ZCode** | `python 40_plugin/install.py --target zcode` từ bản clone. |
