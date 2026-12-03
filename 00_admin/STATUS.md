@@ -21,7 +21,7 @@
 
 ## 2. Remaining Work
 
-0. **Next (F5, `BACKLOG.md`):** Excel's chart-data window on Windows passed (26/26 charts, 2026-12-03); agent checks the Claude Code install on macOS and Linux (manual CI workflow, push needs owner authorization); then move the CI actions off Node.js 20.
+0. **Next (F5, `BACKLOG.md`):** Excel's chart-data window on Windows passed (26/26 charts, 2026-12-03); the Claude Code install passed on Ubuntu, macOS and Windows runners (workflow `claude-install`, 2026-12-03); CI actions moved to `v7` (Node 24). Agent-side F5 is done.
 0b. The owner's checks on rc2: PowerPoint on macOS, a real projector. After each, update the pre-release note (`README.md`, `README.vi.md`) and the `40_plugin/README.md` table together.
 1. Optional: the owner sends the `EPERM` draft report (`50_evals/reports/2026-12-02_claude-code-eperm-issue-draft.md`).
 2. Then tag `v0.1.0` and a full release (owner authorization); then the demo GIF from a real agent session (`D-116`).

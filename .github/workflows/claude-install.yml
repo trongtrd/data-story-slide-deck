@@ -23,7 +23,7 @@ jobs:
       - name: Fresh Claude Code profile
         run: echo "CLAUDE_CONFIG_DIR=${{ runner.temp }}/claude-profile" >> "$GITHUB_ENV"
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version: "24"
 

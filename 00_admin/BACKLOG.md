@@ -140,10 +140,10 @@ Card drafts for F2 and F3 (2026-12-03): `50_evals/reports/2026-12-03_d118-card-r
 - [x] **F4 — Verify and release `v0.1.0-rc2`:** done 2026-12-03. Suite green (lint 7 / 87, negative 76/76, runs 100/100 ×6, sync 0 drift, audit 0, regression 249/249); the pilot (`vcci2026-overview-v2`, G4 copy included) raises no F3 error or warning; commits `1f883ed`, `ba5f056`; public `cc2180a`, CI run `46983028327` green on three OSes; pre-release `v0.1.0-rc2` published. Plan was: lint, negative, regression, runs ×6, sync, audit; benchmarks and the accepted pilot raise no new error; commit (owner approval); `publish_public.py --push` and the `v0.1.0-rc2` pre-release (owner authorization); CI on three OSes; update the pre-release note in `README.md`, `README.vi.md` and the `40_plugin/README.md` status table together.
 - [ ] **F5 — Hardware and platform checks on rc2**, then tag `v0.1.0` (see P7-B1). After each, update the pre-release note in `README.md`, `README.vi.md` and the `40_plugin/README.md` table together.
   - [x] Excel's chart-data window on Windows: passed 2026-12-03, 26/26 charts in three decks (`50_evals/reports/2026-12-03_f5-excel-chart-data-window.md`). macOS stays with the PowerPoint-on-macOS check.
-  - [ ] Claude Code install on macOS and Linux (agent, through a manual GitHub Actions workflow on fresh profiles; a real Mac or Linux machine if the CLI needs a sign-in).
+  - [x] Claude Code install on macOS and Linux: passed 2026-12-03 on Ubuntu, macOS and Windows runners (Claude Code 2.1.334, fresh `CLAUDE_CONFIG_DIR`, no sign-in needed), seven skills each; manual workflow `.github/workflows/claude-install.yml`, run `46994575102`. A first push had a workflow parse error (`runner.temp` in job-level `env`, run `46988940355` failed), fixed in `433ba48`.
   - [ ] PowerPoint on macOS, including the AppleScript QA export (owner).
   - [ ] Projection on a real projector (owner).
-- [ ] **CI actions on Node.js 20:** `actions/checkout@v4`, `actions/setup-python@v5` and `actions/setup-node@v4` target Node.js 20, which GitHub now forces onto Node.js 24 (warning in run `46983028327`); move to versions that target Node.js 24 before `v0.1.0`.
+- [x] **CI actions on Node.js 20:** done 2026-12-03: `checkout`, `setup-python` and `setup-node` moved to `v7` (all `node24`) in both workflows; the manifest job uses Node 24. Was: `checkout@v4`, `setup-python@v5`, `setup-node@v4` targeted Node.js 20 (warning in run `46983028327`).
 
 ### `v0.2` outline from the same feedback (grill when the cycle starts)
 

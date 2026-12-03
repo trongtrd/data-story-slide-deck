@@ -11,7 +11,7 @@
 Seven agent skills with installers for Claude Code, Codex, Antigravity and ZCode. They follow the *storytelling with data* (SWD) approach and stop at four checkpoints where you approve the work. The output is a PowerPoint file with **native, editable charts**, plus an HTML version. Every number on a chart is checked against your input files.
 
 > [!NOTE]
-> **Pre-release (`v0.1.0-rc2`).** Not yet tested: the Claude Code install on macOS and Linux, PowerPoint on macOS, and projection on a real projector. What has been tested is listed in [Status and limitations](./40_plugin/README.md#status-and-limitations).
+> **Pre-release (`v0.1.0-rc2`).** Not yet tested: PowerPoint on macOS and projection on a real projector. What has been tested is listed in [Status and limitations](./40_plugin/README.md#status-and-limitations).
 
 [Quickstart](#quickstart) · [Why this exists](#why-this-exists) · [Gallery](#gallery) · [How it works](#how-it-works) · [Is this for you?](#is-this-for-you) · [FAQ](#faq) · [Tiếng Việt](./README.vi.md)
 
