@@ -6,12 +6,12 @@
 
 **From a report and its data to a story-driven slide deck you can still edit.**
 
-[![CI](https://github.com/trongtrd/data-story-slide-deck/actions/workflows/ci.yml/badge.svg)](https://github.com/trongtrd/data-story-slide-deck/actions/workflows/ci.yml) [![Pre-release](https://img.shields.io/github/v/release/trongtrd/data-story-slide-deck?include_prereleases&label=release)](https://github.com/trongtrd/data-story-slide-deck/releases) [![License](https://img.shields.io/badge/license-Apache--2.0%20%2B%20CC%20BY%204.0-blue)](#license-and-attribution)
+[![CI](https://github.com/trongtrd/data-story-slide-deck/actions/workflows/ci.yml/badge.svg)](https://github.com/trongtrd/data-story-slide-deck/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/trongtrd/data-story-slide-deck?label=release)](https://github.com/trongtrd/data-story-slide-deck/releases) [![License](https://img.shields.io/badge/license-Apache--2.0%20%2B%20CC%20BY%204.0-blue)](#license-and-attribution)
 
 Seven agent skills with installers for Claude Code, Codex, Antigravity and ZCode. They follow the *storytelling with data* (SWD) approach and stop at four checkpoints where you approve the work. The output is a PowerPoint file with **native, editable charts**, plus an HTML version. Every number on a chart is checked against your input files.
 
 > [!NOTE]
-> **Pre-release (`v0.1.0-rc2`).** Not yet tested: PowerPoint on macOS and projection on a real projector. What has been tested is listed in [Status and limitations](./40_plugin/README.md#status-and-limitations).
+> **Release `v0.1.0`.** First stable release. What has been tested is listed in [Status and limitations](./40_plugin/README.md#status-and-limitations).
 
 [Quickstart](#quickstart) · [Why this exists](#why-this-exists) · [Gallery](#gallery) · [How it works](#how-it-works) · [Is this for you?](#is-this-for-you) · [FAQ](#faq) · [Tiếng Việt](./README.vi.md)
 

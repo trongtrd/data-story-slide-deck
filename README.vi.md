@@ -11,7 +11,7 @@
 Bảy skill cho agent (Claude Code, Codex, Antigravity, ZCode) theo cách làm *storytelling with data* (SWD). Agent dừng ở bốn điểm kiểm tra để bạn duyệt. Kết quả là file PowerPoint với **biểu đồ gốc, sửa được dữ liệu**, kèm bản HTML. Mọi con số trên biểu đồ đều được đối chiếu với file đầu vào của bạn.
 
 > [!NOTE]
-> **Bản pre-release (`v0.1.0-rc2`).** Những gì đã và chưa kiểm thử nằm ở [Status and limitations](./40_plugin/README.md#status-and-limitations).
+> **Bản phát hành `v0.1.0`.** Bản ổn định đầu tiên. Những gì đã và chưa kiểm thử nằm ở [Status and limitations](./40_plugin/README.md#status-and-limitations).
 
 ## Thử ngay, không cần agent (khoảng một phút)
 

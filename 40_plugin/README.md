@@ -74,7 +74,7 @@ Contracts and knowledge are synced copies of the repository's `30_design/` and `
 
 ## Status and limitations
 
-This is a pre-release (`v0.1.0-rc2`). What has and has not been tested:
+This is release `v0.1.0`. What has and has not been tested:
 
 | Area | Status | Detail |
 |---|---|---|
@@ -83,8 +83,8 @@ This is a pre-release (`v0.1.0-rc2`). What has and has not been tested:
 | Agent runs | Partly | Three decks built end to end from a real survey report (two on Antigravity, one on ZCode); rubric scores of 9, 11 and 15 out of 20. See [`50_evals/README.md`](../50_evals/README.md). |
 | `claude plugin install` on a clean profile | Verified | Windows 11, Claude Code 2.1.280, fresh profiles (2026-12-02): `marketplace add https://github.com/trongtrd/data-story-slide-deck.git#marketplace` then `install` works 3 of 3 times: plugin 0.1.0 enabled with all seven skills. Adding the full repository fails on Windows with `EPERM` once it holds more than about 160 files, hence the one-file branch. Ubuntu, macOS and Windows on GitHub Actions, Claude Code 2.1.334, fresh `CLAUDE_CONFIG_DIR` (2026-12-03, manual workflow `claude-install`): the same two commands enable the plugin with all seven skills on each. |
 | Codex skill discovery | Verified | Windows 11, Codex CLI 0.162.1, fresh `CODEX_HOME` (2026-11-25): `codex plugin marketplace add trongtrd/data-story-slide-deck` and `codex plugin add data-story-slide-deck@data-story-slide-deck` install plugin 0.1.0, and all seven skills appear in the prompt Codex shows the model. |
-| PowerPoint on macOS, including QA rendering through it | Not yet tested | The automation that exports QA images from PowerPoint on a Mac is untested. |
-| Projection on a real projector | Not yet tested | No deck has been shown on a real projector. |
+| PowerPoint on macOS, including QA rendering through it | Verified | Checked by the owner on `v0.1.0-rc2` (2026-12-09): decks open and edit in PowerPoint on a Mac, and the automation exports QA images through it. |
+| Projection on a real projector | Verified | Checked by the owner on `v0.1.0-rc2` (2026-12-09): a deck shown on a real projector. |
 | Excel's chart-data window on Windows | Verified | Windows 11, Microsoft 365 (2026-12-03): 26 of 26 native charts in three decks (English, Vietnamese, live reveal) took an edit in Excel's chart-data window, redrew from it, and kept it as native charts after save and reopen. Edits made through PowerPoint's automation interface, which opens the same window. Not tried on macOS. |
 
 Some numbers in the rules (for example the title length limit) are project heuristics, not SWD rules. The deck always needs your review at G4.
@@ -97,7 +97,7 @@ Some numbers in the rules (for example the title length limit) are project heuri
 
 - Language-specific title rules exist for English and Vietnamese only.
 - HTML decks are screenshot in Edge, Chrome or Chromium when one is installed; otherwise they get Pillow previews, which are not authoritative QA images.
-- QA images come from PowerPoint when it is installed; LibreOffice images can differ slightly from what PowerPoint shows. Automating PowerPoint on macOS is not yet tested.
+- QA images come from PowerPoint when it is installed; LibreOffice images can differ slightly from what PowerPoint shows.
 
 ## License
 

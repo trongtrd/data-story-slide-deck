@@ -24,7 +24,7 @@ Living list of pending tasks, upcoming batches, and parked ideas.
 - [x] **P7-A4 — Milestone A assessment:** Done 2026-10-28 (`D-038`; `50_evals/reports/2026-10-28_p7-a4-milestone-a-assessment.md`): no unresolved critical pilot defect; pilot deck re-rendered with the PowerPoint fixes; milestone A closed by the owner (`D-039`).
 - [x] **P7-SD — Skill diet (`D-045`):** Done 2026-10-29: six skills 103,023 → 60,509 bytes; rule inventory (9 lost rules restored); before/after eval for `deck-builder` and `deck-reviewer` (96 Sonnet sessions, no MISS/WORSE); report `50_evals/reports/2026-10-29_p7-skill-diet-plan.md`.
 - [ ] **P7-SD follow-ups:** (1) end-to-end check of the slimmed skills: done in run 3 (15/20, full pipeline on ZCode; platform also changed, see P7-B1); (2) `install.py` copies only `SKILL.md` and the lint scans only `SKILL.md`: change both before any skill gets a `references/` folder; (3) eval isolation left the owner's user-level skills visible (same for both versions); hide them in a future adapter.
-- [ ] **P7-B1 — Platform evidence:** Partial (2026-10-28): Windows 11 + PowerPoint 16 open/edit/save/reopen/export on 6 decks, 37/37 native charts; HTML checked in Chromium. Remaining: projection, macOS PowerPoint, Excel chart-data window, agent platforms, CI. Complete the existing platform-verification release blocker below and inspect editable output in Microsoft PowerPoint. Record results separately by agent, OS, installation method, and viewer; untested combinations remain unverified.
+- [ ] **P7-B1 — Platform evidence:** Partial (2026-10-28): Windows 11 + PowerPoint 16 open/edit/save/reopen/export on 6 decks, 37/37 native charts; HTML checked in Chromium. Remaining: projection, macOS PowerPoint, Excel chart-data window, agent platforms, CI. Update 2026-12-09: all five done (F5 and the platform blocker below); only untested combinations stay unverified. Complete the existing platform-verification release blocker below and inspect editable output in Microsoft PowerPoint. Record results separately by agent, OS, installation method, and viewer; untested combinations remain unverified.
   - [x] **Antigravity test on ANU Poll 58:** run finished and accepted at G4 by the owner; evaluated 2026-10-29 in `50_evals/reports/2026-10-29_p7-b1-antigravity-anupoll58-evaluation.md` (rubric 9/20; 6/6 skills discovered, 2 dropped from the prompt by Antigravity's context budget; PowerPoint open/edit/save/reopen on both PPTX files). Fix proposals P1–P8 below await owner approval.
   - [x] **Antigravity fix proposals P1–P8:** approved and implemented 2026-10-29 (`D-040`; report §9). Suite: 100/100 ×5, 39/39 negative, 40/40 regression, lint 63/63.
   - [x] **Re-run the ANU Poll 58 kit** with the `D-040` plugin: Antigravity run 2 accepted at G4 and evaluated 2026-10-29 in `50_evals/reports/2026-10-29_p7-b1-antigravity-anupoll58-run2-evaluation.md` (rubric 11/20 vs 9/20; slide 1 title "two-fifths" vs plotted 28.6% passed every check).
@@ -141,8 +141,9 @@ Card drafts for F2 and F3 (2026-12-03): `50_evals/reports/2026-12-03_d118-card-r
 - [ ] **F5 — Hardware and platform checks on rc2**, then tag `v0.1.0` (see P7-B1). After each, update the pre-release note in `README.md`, `README.vi.md` and the `40_plugin/README.md` table together.
   - [x] Excel's chart-data window on Windows: passed 2026-12-03, 26/26 charts in three decks (`50_evals/reports/2026-12-03_f5-excel-chart-data-window.md`). macOS stays with the PowerPoint-on-macOS check.
   - [x] Claude Code install on macOS and Linux: passed 2026-12-03 on Ubuntu, macOS and Windows runners (Claude Code 2.1.334, fresh `CLAUDE_CONFIG_DIR`, no sign-in needed), seven skills each; manual workflow `.github/workflows/claude-install.yml`, run `46994575102`. A first push had a workflow parse error (`runner.temp` in job-level `env`, run `46988940355` failed), fixed in `433ba48`.
-  - [ ] PowerPoint on macOS, including the AppleScript QA export (owner).
-  - [ ] Projection on a real projector (owner).
+  - [x] PowerPoint on macOS, including the AppleScript QA export (owner): passed, reported 2026-12-09.
+  - [x] Projection on a real projector (owner): passed, reported 2026-12-09.
+  - [ ] Tag `v0.1.0` and publish the full release (owner authorization; the pre-release notes then drop "rc2").
 - [x] **CI actions on Node.js 20:** done 2026-12-03: `checkout`, `setup-python` and `setup-node` moved to `v7` (all `node24`) in both workflows; the manifest job uses Node 24. Was: `checkout@v4`, `setup-python@v5`, `setup-node@v4` targeted Node.js 20 (warning in run `46983028327`).
 
 ### `v0.2` outline from the same feedback (grill when the cycle starts)
@@ -154,6 +155,27 @@ Card drafts for F2 and F3 (2026-12-03): `50_evals/reports/2026-12-03_d118-card-r
 - [ ] Item 10: after a hand edit to embedded chart data, list the title, summary and notes that depend on that chart; keep the user's copy.
 - [ ] Item 11: chart-label reading test (long Vietnamese procedure names, near-coincident line endpoints, tiny stacked segments) with retrieval questions at presentation size.
 - [ ] The feedback's six-slide blind user test (current vs revised) for the next release.
+
+### `v0.2` candidates from `SRC-SEC-030` (hire-your-mck, read 2026-12-09; grill when the cycle starts)
+
+Note: `10_sources/notes/SRC-SEC-030_hire-your-mck.md`. Nothing here blocks `v0.1.0`. Card work first: register conflicts, then draft cards for one owner batch review (`proposed`, `D-004`); skill text changes only after acceptance. Code reuse (MIT) needs a `40_plugin/NOTICE` entry.
+
+- [ ] **Conflicts to log before any card:** consulting density target vs declutter (`CONF-016`, `D-078`; at most a read-mode option under `PRIN-PRS-001`); donut and marimekko (`ANTI-VIS-003`); web research as a data path (`PRIN-AI-003`, needs a decision); corpus statistics as rules (heuristics only).
+- [ ] **Priority 1 (cheap, high value):**
+  - Source workbook beside the deck: index, one sheet per slide, Calculations sheet with live Excel formulas, Sources sheet; grade per number (`A`/`B`/`C`/`E`), built from `slide_spec` and `inputs/`.
+  - Text pre-measure with real fonts (Pillow) on every OS, so `text_bounds` has a check where PowerPoint is absent (`D-112`); Vietnamese diacritics in the fallback fonts must be tested.
+  - Machine title checks: a title number appears on the slide; the accent marks what the title names; a count word equals the element count; title-shape variety (EN and VI connector lists); unit wording ("percentage points" / "điểm phần trăm" in sentences).
+  - Variety limits: one conclusion device on at most ~40 % of slides and never three in a row; one layout type at most ~30 % of a 15+ slide deck (thresholds to set against our benchmarks, not copied).
+- [ ] **Priority 2:**
+  - Decision audit at G2: binding constraints and known costs, strongest alternative, failure threshold, base and stress case, 2-5 decision gates; each finding triaged to body, appendix or dropped (extends `PRIN-AI-002`, `skeptic_objection_slides`).
+  - Compile / restyle entry point = v0.2 item 3: decision-unit inventory with critical units, logged corrections (location, old, new, evidence, affected slides), unit-by-unit fidelity check.
+  - Ghost deck at G3 = a form of v0.2 item 1: the planned exhibit with "?" values, the claim to prove, the data needed, a draft sticker.
+- [ ] **Priority 3:**
+  - Recomputable formulas for derived numbers (beyond `aggregation`); estimates built from three or more drivers with ranges and a tornado backup (extends `PRIN-VIS-006`).
+  - Numbered marks on part of a chart tied to numbered callout text (extends `PAT-VIS-012`, `chart_marks.py`).
+  - New forms: dumbbell (from `dot_plot`), bar-table, from-to table, pass / watch / fail chips in a verdict column.
+  - Source tier and publication date for user-supplied reports.
+- [ ] **Later (v0.3+):** deep deck of 30-60 slides on an issue tree (problem worksheet, hypothesis branches, coded evidence titles, verdicts that rewrite titles, long-deck section grammar); feedback-log format for `50_evals/reports/` (comment → rule → check → renderer → example → verified, watched for recurrence).
 
 ## Discovered During P7.0–P7.2 (fold into P7.3 or later)
 
