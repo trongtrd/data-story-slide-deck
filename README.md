@@ -6,16 +6,16 @@
 
 **English** | [简体中文](./README.zh-CN.md) | [日本語](./README.ja.md) | [한국어](./README.ko.md) | [Español](./README.es.md) | [Português](./README.pt-BR.md) | [Tiếng Việt](./README.vi.md)
 
-**From a report and its data to a story-driven slide deck you can still edit.**
+**Turn a report and its data into a slide deck that tells a story, and that you can still edit.**
 
 [![CI](https://github.com/trongtrd/data-story-slide-deck/actions/workflows/ci.yml/badge.svg)](https://github.com/trongtrd/data-story-slide-deck/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/trongtrd/data-story-slide-deck?label=release)](https://github.com/trongtrd/data-story-slide-deck/releases) [![License](https://img.shields.io/badge/license-Apache--2.0%20%2B%20CC%20BY%204.0-blue)](#license-and-attribution)
 
-Seven agent skills with installers for Claude Code, Codex, Antigravity and ZCode. They follow the *storytelling with data* (SWD) approach and stop at four checkpoints where you approve the work. The output is a PowerPoint file with **native, editable charts**, plus an HTML version. Every number on a chart is checked against your input files.
+Data Story Slide Deck is a set of seven skills for AI agents, with installers for Claude Code, Codex, Antigravity and ZCode. The skills follow the *storytelling with data* (SWD) approach and stop at four checkpoints so you can approve the work. You get a PowerPoint file with **native charts whose data you can edit**, plus an HTML version. Every number on a chart is checked against your input files.
 
 > [!NOTE]
 > **Release `v0.2.0`.** New: turn a finished report into slides without changing what it concludes, see every planned chart drawn before you approve it, and stricter checks of titles, uncertainty and wording. What has been tested is listed in [Status and limitations](./40_plugin/README.md#status-and-limitations).
 
-[Start with one message](#start-with-one-message) · [Which skill when](#which-skill-when) · [Install it yourself](#install-it-yourself) · [Why this exists](#why-this-exists) · [Gallery](#gallery) · [How it works](#how-it-works) · [Is this for you?](#is-this-for-you) · [FAQ](#faq)
+[Start with one message](#start-with-one-message) · [Which skill to use](#which-skill-to-use) · [Install it yourself](#install-it-yourself) · [Why this exists](#why-this-exists) · [Gallery](#gallery) · [How it works](#how-it-works) · [Is this for you?](#is-this-for-you) · [FAQ](#faq)
 
 ---
 
@@ -38,7 +38,7 @@ The report's conclusions are final. Keep its conclusions and numbers, and ask me
 
 **What you need**
 
-- An AI agent that can open files and run commands on your computer, such as Claude Code, Codex, Antigravity or ZCode. A chat website that cannot reach your files is not enough.
+- An AI agent that can open files and run commands on your computer, such as Claude Code, Codex, Antigravity or ZCode. A chat website that cannot open the files on your computer will not work.
 - Your report (Word, PDF or text) and the tables behind it (CSV or Excel). Charts are drawn from the tables, so the deck can only show numbers that are in your files.
 - Python 3.10 or later. If it is missing, the agent will tell you.
 
@@ -47,7 +47,7 @@ The report's conclusions are final. Keep its conclusions and numbers, and ask me
 1. The agent installs the skills and reads your files. It may ask for your permission first.
 2. It asks a few questions about your audience and purpose, each with a recommended answer.
 3. It stops four times to show you its work: the context, the story, the charts, and the finished slides. Reply "Approved", or say in your own words what to change.
-4. You get a PowerPoint file, `output/presentation.pptx`. Click any chart to edit its data.
+4. You get a PowerPoint file, `output/presentation.pptx`. To change a chart's data, right-click it and choose **Edit Data**.
 
 <details>
 <summary><b>For AI agents: how to carry out that message</b></summary>
@@ -63,11 +63,11 @@ The report's conclusions are final. Keep its conclusions and numbers, and ask me
 
 ---
 
-## Which skill when
+## Which skill to use
 
-**Not sure? Use `deck-orchestrator`.** It finds out where your deck stands and calls the other skills in order. Name another skill only when you want to go back to one step. Each step needs the steps before it to be approved.
+**Not sure? Use `deck-orchestrator`.** It checks how far your deck has got and runs the other skills in order. You only need to name another skill when you want to go back to a particular step. A step can start only after you have approved the ones before it.
 
-| Skill | Its job | Use it when | Example message |
+| Skill | What it does | Use it when | Example message |
 |---|---|---|---|
 | `deck-orchestrator` | Runs the whole process | You start a deck or come back to an unfinished one | "Use deck-orchestrator to continue the deck in [folder]. Tell me which step we are at." |
 | `deck-context-griller` | Step 1: audience, purpose, main message | The audience, the purpose or the main message changes | "Use deck-context-griller. The audience is now the board of directors; update the context." |
@@ -92,7 +92,7 @@ python 40_plugin/install.py --deps-only                  # private Python enviro
 python 40_plugin/scripts/deckctl.py smoke --keep ./demo  # builds the bundled two-slide example
 ```
 
-You get `demo/output/presentation.pptx` (open it and click a chart: the data is editable) and an HTML version. With PowerPoint or LibreOffice installed, `demo/renders/` also holds QA images of the real `.pptx`. The example is synthetic and skips the approval checkpoints; your own decks go through them.
+You get `demo/output/presentation.pptx` (open it, right-click a chart and choose **Edit Data**: the numbers are there to change) and an HTML version. With PowerPoint or LibreOffice installed, `demo/renders/` also holds QA images of the real `.pptx`. The example is synthetic and skips the approval checkpoints; your own decks go through them.
 
 ### Use it with your agent
 
@@ -111,7 +111,7 @@ Then send the message under [Start with one message](#start-with-one-message), w
 
 ## Why this exists
 
-Ask an agent for a deck and you usually get bullet text on a template, a picture of a chart you cannot edit, or numbers that drift away from the source. This suite takes a different route.
+Ask an agent for a deck and you usually get bullet points on a template, charts that are pictures you cannot edit, or numbers that no longer match the source. These skills work differently.
 
 | | |
 |---|---|
@@ -172,7 +172,7 @@ Four principles run through every stage:
 3. **Editable output.** Charts are native PowerPoint charts, not pictures.
 4. **Works on any computer.** System fonts (Aptos, with Arial as the fallback) and five colour kits tested for colour blindness, greyscale print and projectors. Brand themes and custom fonts are left to you.
 
-What each of the seven skills does is under [Which skill when](#which-skill-when).
+What each of the seven skills does is under [Which skill to use](#which-skill-to-use).
 
 ---
 
@@ -185,7 +185,7 @@ What each of the seven skills does is under [Which skill when](#which-skill-when
 | You want a person to approve the context, story and chart choices before slides exist | Yes | Four checkpoints; later stages refuse to skip them. |
 | Your deck is in English or Vietnamese | Yes | Title and typography rules exist for these two languages. |
 | Your deck is in Chinese, Japanese, Korean, Spanish or Portuguese | With care | You can ask for it, but the language rules and title checks do not cover it and it has not been tested. Check titles, line breaks and fonts yourself. |
-| You want a branded theme, custom fonts or decorative colour | Not included | The plugin ships one calm design system and five colour kits; brand fine-tuning after delivery is yours. |
+| You want a branded theme, custom fonts or decorative colour | Not included | The plugin ships one calm design system and five colour kits; any brand styling is up to you once you have the file. |
 | You have numbers but no source files to trace them to | No | Every plotted value must point to a cell or a line in your inputs. |
 | You want a finished deck with no review | No | The agent drafts; you review at G4. |
 | You need HTML as the primary output | Not yet | HTML is secondary and its typography is checked less strictly. |
@@ -209,7 +209,7 @@ The charts are standard PowerPoint charts. Tests so far use PowerPoint 16 on Win
 <details>
 <summary><b>Do I need an API key or an internet connection?</b></summary>
 
-No. The skills run inside the agent you already use, and the Python scripts run locally.
+No extra API key: the skills run inside the agent you already use, and the Python scripts run on your computer. You need the internet only to install them, and for your agent itself if it works online.
 </details>
 
 <details>

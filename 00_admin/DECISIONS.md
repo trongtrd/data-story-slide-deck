@@ -1379,3 +1379,18 @@ This is an **append-only** log of all project, knowledge-base, and product archi
   3. **`AGENTS.md` sends agents that only use the skills to the README** before any development rule.
   4. **Language links** stand at the top of every README: English (default and reference), Simplified Chinese, Japanese, Korean, Spanish, Brazilian Portuguese, Vietnamese. GitHub runs no scripts in a README, so each language is its own file. The translations are short versions with one structure and link to the English page for the rest. This extends the exception to the English-only rule (`D-006`, `D-116`).
 - **Boundary:** The README languages are not deck languages: title and typography rules exist for English and Vietnamese only, and the other five pages say so. No native speaker has reviewed the translations. When the message, the skill table or the install commands change in English, change all seven files.
+
+### D-149 — READMEs Written for Native Readers; Vietnamese Follows the Full English Outline (2026-12-20)
+- **Status:** Accepted
+- **Context & Trade-off:** The owner, a native Vietnamese speaker, found `README.vi.md` stiff and translated. All six translations came from one template filled with short strings, so they copied English sentence order. The owner compared two tones and chose the concise, neutral one of product documentation ("B").
+- **Decision:**
+  1. **Written from the meaning.** Each translated README gives the same facts as the English page in the sentence structure and word choice of its own language. Sentences need not match one to one.
+  2. **`README.vi.md` follows the sections of `README.md`,** including the gallery, how it works, fit table and FAQ. It links to the English page only for the instructions to AI agents.
+  3. **The other five stay short versions** with the structure of `D-148`.
+- **Boundary:** amends `D-148` point 4 (one structure for all translations). Facts, commands, paths and what the copied messages ask for do not change. A change to any section of the English README now also needs a check of `README.vi.md`; the release note in it changes with each release. The five other pages were read by an agent, not by native speakers.
+
+### D-150 — All README Translations Follow the Full English Outline (2026-12-20)
+- **Status:** Accepted
+- **Context & Trade-off:** `D-149` kept five translations short to save upkeep. The owner asked why those readers should get less than English and Vietnamese readers. Seven full pages cost more to keep in step.
+- **Decision:** The Simplified Chinese, Japanese, Korean, Spanish and Brazilian Portuguese READMEs follow every section of `README.md`, written from the meaning as in `D-149`. Each also answers in its FAQ whether decks in its own language are supported. All translations link to the English page only for the instructions to AI agents.
+- **Boundary:** Supersedes `D-149` point 3 and the "short versions" part of `D-148` point 4. A change to any section of the English README, and each release note, now needs a check of all six translations. No native speaker has reviewed the five pages.
