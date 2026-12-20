@@ -2,6 +2,8 @@
 
 This file is the **single entry point** for every AI agent (Gemini Antigravity, Claude Code, OpenAI Codex, or subagents) working in this repository. Follow these rules strictly to prevent drift, duplication, or ambiguity across sessions.
 
+> **Does your user want to *use* the skills to make a presentation, not work on this repository?** Then this manual is not for you. Follow "Start with one message" in [`README.md`](./README.md), including its part for AI agents, and run the `deck-orchestrator` skill ([`40_plugin/skills/deck-orchestrator/SKILL.md`](./40_plugin/skills/deck-orchestrator/SKILL.md)). Read on only if you develop this repository.
+
 ---
 
 ## 1. Mission
@@ -22,7 +24,7 @@ Whenever you start a new session in this repository, read these files **in this 
    - `20_knowledge/GLOSSARY.md` — To use canonical project terms and avoid banned synonyms.
    - `00_admin/DECISIONS.md` or `00_admin/ROADMAP.md` — When checking settled architectural choices or phase exit criteria.
 
-> **Do not read `README.md` for agent onboarding.** `README.md` is a high-level overview for human visitors only.
+> **Do not read `README.md` for agent onboarding.** `README.md` is for people and for agents that use the skills.
 
 ---
 
@@ -56,6 +58,7 @@ Every file in `00_admin/` and across the repo has **one distinct job**. Never du
 
 ### 4.1 Language Rule (D-006)
 - **Conversation with the user:** **Vietnamese** (unless the user writes in English).
+- **Exception:** the translated READMEs `README.<language>.md` (`D-116`, `D-148`). The English `README.md` is the reference.
 - **All repository files** (code, markdown docs, `00_admin/`, `10_sources/notes/`, `20_knowledge/`, `30_design/`, `40_plugin/`): **English**.
 
 ### 4.2 Stateful Inline Capture (D-001, D-014)

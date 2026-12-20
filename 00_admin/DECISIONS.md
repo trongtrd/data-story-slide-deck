@@ -1369,3 +1369,13 @@ This is an **append-only** log of all project, knowledge-base, and product archi
   3. **The READMEs say plainly** which parts no agent has used in a real run.
   4. **No further work is planned.** Open backlog items are ideas, taken up only when a user or the owner asks.
 - **Boundary:** This decision does not authorize a push, tag or release; each needs the owner's permission.
+
+### D-148 — README for Non-Technical Users, in Seven Languages (2026-12-20)
+- **Status:** Accepted
+- **Context & Trade-off:** The README opened with commands. Many users only know that the skills exist and send their agent one message with the repository address, a report and a folder of tables; others want to know which skill fits which situation. An agent sent to the repository could also read `AGENTS.md` first, which is written for developing it. More languages mean more pages to keep in step.
+- **Decision:**
+  1. **`README.md` starts with one message to copy,** a line for a final report, what the user needs and what happens next. Commands move to "Install it yourself". A folded part tells agents how to carry out the message.
+  2. **"Which skill when"** gives every skill its job, a situation and an example message, and names `deck-orchestrator` as the default.
+  3. **`AGENTS.md` sends agents that only use the skills to the README** before any development rule.
+  4. **Language links** stand at the top of every README: English (default and reference), Simplified Chinese, Japanese, Korean, Spanish, Brazilian Portuguese, Vietnamese. GitHub runs no scripts in a README, so each language is its own file. The translations are short versions with one structure and link to the English page for the rest. This extends the exception to the English-only rule (`D-006`, `D-116`).
+- **Boundary:** The README languages are not deck languages: title and typography rules exist for English and Vietnamese only, and the other five pages say so. No native speaker has reviewed the translations. When the message, the skill table or the install commands change in English, change all seven files.

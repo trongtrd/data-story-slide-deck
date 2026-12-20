@@ -1,13 +1,14 @@
 # Project Status (`00_admin/STATUS.md`)
 
 > **Last Updated:** 2026-12-20 (+07:00)
-> **Active Phase:** **P7 — finalized at `v0.2.0`** (`D-147`); no further work is planned
-> **Latest Handoff:** `2026-12-20_claude-code_v0.2.0-finalized.md` (internal handoff, not published)
+> **Active Phase:** **P7 — closed with `v0.2.0` released 2026-12-20** (`D-147`); no further work is planned
+> **Latest Handoff:** `2026-12-20_claude-code_readme-seven-languages.md` (internal handoff, not published)
 
 ## 1. Current State
 
-- **Released:** `trongtrd/data-story-slide-deck` is **public** with release **`v0.1.0`** (2026-12-09, public `4e4739a`). **`v0.2.0` is finalized in this working copy; its publication waits for the owner's permission.**
+- **Released:** `trongtrd/data-story-slide-deck` is **public** with release **`v0.2.0`** (2026-12-20, public `be58d1d`, annotated tag; private `c010e05`; CI run `50572941785` green on Ubuntu, Windows and macOS): https://github.com/trongtrd/data-story-slide-deck/releases/tag/v0.2.0. Before it: `v0.1.0` (2026-12-09, `4e4739a`). Contributors lists the owner only.
 - **Product:** seven skills, 93 accepted knowledge cards, plugin 0.2.0, editorial design system, five colour kits, English and Vietnamese.
+- **README (`D-148`):** starts with one message to copy, says which skill to use when, and has links to six translations. Not committed and not public yet; waits for the owner.
 - **New since `v0.1.0`** (`D-120` to `D-146`):
   - a finished analysis to slides without changing what it concludes (`entry: compile`, `D-131` to `D-134`);
   - every source statement and final word compared with the source (`deckctl.py trace`, `D-145`);
@@ -23,8 +24,7 @@
 
 ## 2. Remaining Work
 
-1. **Publish `v0.2.0`**, once the owner permits: push, green CI on three systems, tag, release. Steps and release notes are in the latest handoff.
-2. Nothing else is planned. Ideas stay in `BACKLOG.md` and are taken up only on request: the demo GIF (`D-116`), redesign of an existing `.pptx` (`D-131`), the correction of the run 6 and run 7 decks.
+Commit and publish the README change (`D-148`) once the owner approves. Nothing else is planned. Ideas stay in `BACKLOG.md` and are taken up only on request: the demo GIF (`D-116`), redesign of an existing `.pptx` (`D-131`), the correction of the run 6 and run 7 decks.
 
 ## 3. Owner Inputs
 

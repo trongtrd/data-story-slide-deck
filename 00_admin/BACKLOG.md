@@ -375,3 +375,8 @@ Owner feedback after viewing the pilot in Microsoft PowerPoint is the current pr
 - [ ] **Quote layout follow-ups (not commitments):** a Vietnamese quote benchmark (the 50/33-syllable limits are untested on real text); a single-quote showcase slide (only tests and previews cover it); the lower half of a quote slide stays empty, as the mock-up showed.
 - [ ] **CI workflow upkeep:** CI run 43453847397 warns that `actions/checkout@v4` and `actions/setup-node@v4` target deprecated Node.js 20 and that `ubuntu-latest` moves to Ubuntu 26; bump the action versions before they fail.
 - [ ] **Later question:** accept a user-supplied brand `.potx` as an input (master, logo, brand fonts and colours through `colour_kit: brand`), without a template gallery (`D-030`).
+
+## README 2026-12-20 (`D-148`)
+- [x] **README for non-technical users:** one message to copy, skill table with example messages, links to seven languages, use-or-develop fork in `AGENTS.md`; tried by one fresh agent.
+- [ ] **Publish it** after the owner approves the commit and the public push.
+- [ ] **Native review (not a commitment):** Chinese, Japanese, Korean, Spanish and Portuguese pages.
