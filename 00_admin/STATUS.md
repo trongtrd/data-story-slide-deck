@@ -1,14 +1,14 @@
 # Project Status (`00_admin/STATUS.md`)
 
 > **Last Updated:** 2026-12-20 (+07:00)
-> **Active Phase:** **P7 — closed with `v0.2.0` released 2026-12-20** (`D-147`); README rewrite waiting for the owner's review
+> **Active Phase:** **P7 — closed with `v0.2.0` released 2026-12-20** (`D-147`); rewritten READMEs published the same day (`D-149`, `D-150`)
 > **Latest Handoff:** `2026-12-20_claude-code_full-readmes-all-languages.md` (internal handoff, not published)
 
 ## 1. Current State
 
 - **Released:** `trongtrd/data-story-slide-deck` is **public** with release **`v0.2.0`** (2026-12-20, public `be58d1d`, annotated tag; private `c010e05`; CI run `50572941785` green on Ubuntu, Windows and macOS): https://github.com/trongtrd/data-story-slide-deck/releases/tag/v0.2.0. Before it: `v0.1.0` (2026-12-09, `4e4739a`). Contributors lists the owner only.
 - **Product:** seven skills, 93 accepted knowledge cards, plugin 0.2.0, editorial design system, five colour kits, English and Vietnamese.
-- **README (`D-148`):** starts with one message to copy, says which skill to use when, and has links to six translations. Public since 2026-12-20 (`c843639`, private `00b343d`; CI run `50576792957` green on Ubuntu, Windows and macOS).
+- **README (`D-148`):** starts with one message to copy, says which skill to use when, and has links to six translations. Public since 2026-12-20 (`c843639`, private `00b343d`; CI run `50576792957` green on Ubuntu, Windows and macOS). Rewritten for native readers, all six translations in full (`D-149`, `D-150`): public `682f934`, private `1ce695f`, CI run `50604946679` green on the same three systems. No native speaker has reviewed the Chinese, Japanese, Korean, Spanish and Portuguese pages. Every change to `README.md` needs a check of the six translations.
 - **New since `v0.1.0`** (`D-120` to `D-146`):
   - a finished analysis to slides without changing what it concludes (`entry: compile`, `D-131` to `D-134`);
   - every source statement and final word compared with the source (`deckctl.py trace`, `D-145`);
@@ -24,7 +24,7 @@
 
 ## 2. Remaining Work
 
-**Next:** the owner reviews the rewritten READMEs (`D-149`, `D-150`: six full translations for native readers, light edits in English), then approves the commit and the public push. The public repository still has the old pages. Nothing else is planned. Ideas stay in `BACKLOG.md` and are taken up only on request: the demo GIF (`D-116`), redesign of an existing `.pptx` (`D-131`), the correction of the run 6 and run 7 decks.
+**Next:** nothing is planned. Ideas stay in `BACKLOG.md` and are taken up only on request: the demo GIF (`D-116`), redesign of an existing `.pptx` (`D-131`), the correction of the run 6 and run 7 decks.
 
 ## 3. Owner Inputs
 

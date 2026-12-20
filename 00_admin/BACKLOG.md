@@ -380,5 +380,5 @@ Owner feedback after viewing the pilot in Microsoft PowerPoint is the current pr
 - [x] **README for non-technical users:** one message to copy, skill table with example messages, links to seven languages, use-or-develop fork in `AGENTS.md`; tried by one fresh agent.
 - [x] **Published** 2026-12-20 (`c843639`, CI run `50576792957` green).
 - [x] **Natural wording (`D-149`):** six translations rewritten for native readers, all with every section of the English page (`D-150`), tone of `README.md` reviewed.
-- [ ] **Publish the rewritten READMEs** after the owner's review and approval.
+- [x] **Publish the rewritten READMEs:** done 2026-12-20 (public `682f934`, CI run `50604946679` green).
 - [ ] **Native review (not a commitment):** Chinese, Japanese, Korean, Spanish and Portuguese pages, by people who speak them.
