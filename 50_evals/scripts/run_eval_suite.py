@@ -56,7 +56,7 @@ from pptx_qa import inspect_pptx_typography  # noqa: E402
 from design_qa import design_findings  # noqa: E402
 from pptx_renderer import has_title_slide  # noqa: E402
 from render_qa_pngs import AUTHORITATIVE_RENDER_SOURCES, MANIFEST_NAME  # noqa: E402
-from spec_digest import SPEC_DIGEST_PREFIX, file_sha256, spec_sha256  # noqa: E402
+from spec_digest import SPEC_DIGEST_PREFIX, deck_matches_spec, file_sha256  # noqa: E402
 from validate_spec import (  # noqa: E402
     parse_markdown_frontmatter,
     validate_context_brief,
@@ -174,7 +174,7 @@ def lint_skill_suite() -> Dict[str, Any]:
 # Pillar 4 — deliverables
 # ==============================================================================
 
-def inspect_pptx_binary(pptx_path: Path, spec_dict: Dict[str, Any], expected_digest: str) -> Tuple[float, List[str], Dict[str, Any]]:
+def inspect_pptx_binary(pptx_path: Path, spec_dict: Dict[str, Any]) -> Tuple[float, List[str], Dict[str, Any]]:
     """Native charts, no raster charts, decluttered chart objects, titles, notes, and spec freshness (20 pts)."""
     issues: List[str] = []
     if not pptx_path.exists():
@@ -185,7 +185,7 @@ def inspect_pptx_binary(pptx_path: Path, spec_dict: Dict[str, Any], expected_dig
         return 0.0, [f"Failed to open PPTX {pptx_path}: {exc}"], {}
 
     ident = prs.core_properties.identifier or ""
-    fresh = ident == f"{SPEC_DIGEST_PREFIX}{expected_digest}"
+    fresh = ident.startswith(SPEC_DIGEST_PREFIX) and deck_matches_spec(ident[len(SPEC_DIGEST_PREFIX):], spec_dict)
     score_fresh = 4.0 if fresh else 0.0
     if not fresh:
         issues.append("PPTX.0: Deck is stale or of unknown provenance — its slide-spec digest does not match the current slide_spec.yaml; re-render it.")
@@ -273,7 +273,7 @@ def inspect_pptx_binary(pptx_path: Path, spec_dict: Dict[str, Any], expected_dig
     return round(score_fresh + score_count + score_native + score_declutter + score_text, 2), issues, stats
 
 
-def inspect_html_output(html_path: Path, spec_dict: Dict[str, Any], expected_digest: str) -> Tuple[float, List[str]]:
+def inspect_html_output(html_path: Path, spec_dict: Dict[str, Any]) -> Tuple[float, List[str]]:
     """Slide sections, inline SVG charts, and spec freshness (5 pts)."""
     if not html_path.exists():
         return 0.0, [f"HTML.1: Missing HTML output: {html_path}"]
@@ -286,7 +286,8 @@ def inspect_html_output(html_path: Path, spec_dict: Dict[str, Any], expected_dig
         if (s.get("layout_spec") or {}).get("layout_type") != "statement_or_transition"
     )
     score = 5.0
-    if f'<meta name="slide-spec-sha256" content="{expected_digest}"' not in content:
+    recorded = re.search(r'<meta name="slide-spec-sha256" content="([0-9a-f]+)"', content)
+    if not deck_matches_spec(recorded.group(1) if recorded else None, spec_dict):
         score -= 2.0
         issues.append("HTML.0: HTML deck is stale — its slide-spec digest does not match the current slide_spec.yaml.")
     lead = 1 if has_title_slide(spec_dict.get("deck_meta") or {}) else 0  # D-075
@@ -325,7 +326,7 @@ def inspect_png_renders(run_dir: Path, spec_dict: Dict[str, Any], target_format:
             elif not pptx_path.exists() or manifest.get("pptx_sha256") != file_sha256(pptx_path):
                 prov = 0.0
                 issues.append("PNG.0: Renders were not produced from the current output/presentation.pptx (hash mismatch); re-run render_qa_pngs.py.")
-        if manifest.get("slide_spec_sha256") != spec_sha256(spec_dict):
+        if not deck_matches_spec(manifest.get("slide_spec_sha256"), spec_dict):
             prov = 0.0
             issues.append("PNG.0: Renders were produced from an older slide_spec.yaml (digest mismatch).")
 
@@ -418,9 +419,8 @@ def evaluate_run(run_dir: Path) -> Dict[str, Any]:
         p3 = 0.0
         issues.append(f"[Pillar 3 G4] Missing {ss_path}")
 
-    digest = spec_sha256(spec)
-    pptx_score, pptx_issues, pptx_stats = inspect_pptx_binary(run_dir / "output" / "presentation.pptx", spec, digest)
-    html_score, html_issues = inspect_html_output(run_dir / "output" / "presentation.html", spec, digest)
+    pptx_score, pptx_issues, pptx_stats = inspect_pptx_binary(run_dir / "output" / "presentation.pptx", spec)
+    html_score, html_issues = inspect_html_output(run_dir / "output" / "presentation.html", spec)
     p4 = round(pptx_score + html_score, 2)
     issues += [f"[Pillar 4 Render] {e}" for e in pptx_issues + html_issues]
 

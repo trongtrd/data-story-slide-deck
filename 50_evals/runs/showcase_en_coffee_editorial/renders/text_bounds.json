@@ -1,6 +1,6 @@
 {
  "measured_by": "Microsoft PowerPoint (TextFrame2.TextRange bounds)",
- "pptx_sha256": "53f33c63cb19893095bd8c6f912999cee1b401d7015bafa1db2af8d7a38a1656",
+ "pptx_sha256": "c2e3c6d33c59495d70f35d96b8f4f6d24de0cd801523adf5525b1aa2cbb84bbe",
  "slide_width_pt": 960.0,
  "slide_height_pt": 540.0,
  "frames": [
@@ -3472,6 +3472,96 @@
    ],
    "lines": [
     "Source: Copperleaf applicant withdrawal survey, FY2025 (40 barista applicants who withdrew)."
+   ]
+  },
+  {
+   "slide_number": 18,
+   "name": "pai:takeaway_title",
+   "anchor": 1,
+   "left": 43.2,
+   "top": 20.2,
+   "width": 873.4,
+   "height": 33.1,
+   "ink": [
+    43.2,
+    20.2,
+    520.4,
+    31.5
+   ],
+   "lines": [
+    "Two checks tell us when to hold hiring or the menu."
+   ]
+  },
+  {
+   "slide_number": 18,
+   "name": "pai:table_title",
+   "anchor": 1,
+   "left": 43.2,
+   "top": 72.0,
+   "width": 873.4,
+   "height": 24.5,
+   "ink": [
+    43.2,
+    72.0,
+    148.6,
+    15.7
+   ],
+   "lines": [
+    "Checks on the FY2026 plan"
+   ]
+  },
+  {
+   "slide_number": 18,
+   "name": "pai:annotation",
+   "anchor": 3,
+   "left": 43.2,
+   "top": 421.2,
+   "width": 873.4,
+   "height": 39.6,
+   "ink": [
+    43.7,
+    433.1,
+    378.7,
+    15.7
+   ],
+   "lines": [
+    "Below 6 filled roles, longer evening hours would recover more than hiring."
+   ]
+  },
+  {
+   "slide_number": 18,
+   "name": "pai:slide_footer",
+   "anchor": 1,
+   "left": 854.9,
+   "top": 498.2,
+   "width": 61.6,
+   "height": 25.2,
+   "ink": [
+    869.0,
+    498.2,
+    49.4,
+    11.8
+   ],
+   "lines": [
+    "Appendix 14"
+   ]
+  },
+  {
+   "slide_number": 18,
+   "name": "pai:source_footnote",
+   "anchor": 1,
+   "left": 43.2,
+   "top": 498.2,
+   "width": 790.1,
+   "height": 25.2,
+   "ink": [
+    43.2,
+    498.2,
+    329.6,
+    11.8
+   ],
+   "lines": [
+    "Source: Copperleaf FY2026 sales recovery model, HR system and point-of-sale data."
    ]
   }
  ]

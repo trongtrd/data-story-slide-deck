@@ -31,12 +31,12 @@ import yaml
 from PIL import Image, ImageDraw, ImageFont
 
 from pptx_renderer import SIDE_CARD_GAP_IN, side_card_width_in, slide_finish, title_break_index
-from pptx_renderer import SIDE_COLUMN_GAP_IN, fit_image_in_box, source_line_with_credit, IMAGE_GRID_GAP_IN, QUOTE_RULE_PT, QUOTE_FOCAL_RULE_PT, quote_display_text, side_column_model, side_totals_model, side_total_text, STRIP_BAND_NAME, STRIP_CONTEXT_PT, STRIP_FOCAL_PT, STRIP_ROW_FILL, STRIP_WORDS, strip_label_text, strip_model, CONNECTOR_HEX, CONNECTOR_PT, WATERFALL_BAR_GAP, WATERFALL_INSIDE_SHARE, inside_label_hex, scatter_label_indices, scatter_section_is_focal, waterfall_fills, waterfall_model, DIVIDER_NUMBER_SCALE, DIVIDER_TITLE_SCALE, GRIDLINE_HEX, GRIDLINE_PT, SEPARATOR_HEX, SEPARATOR_PT, deck_font, key_slide_ids, key_slide_palette, resolve_asset, spotlight_palette, spotlight_slide_ids, ASSET_ROOTS, estimate_text_width_in, load_spec_from_path, title_font, nice_axis_bounds, protect_vi_compound_linebreaks, resolve_point_role_colours, series_values_by, slide_footer_text, evidence_ref_label, has_title_slide, title_slide_lines, stack_axis_bounds, stack_emission, stack_legend_specs, stack_spans, table_model, type_scale, design_system, callout_fill_hex, chrome_token, divider_scales, moment_tokens
+from pptx_renderer import SIDE_COLUMN_GAP_IN, fit_image_in_box, source_line_with_credit, IMAGE_GRID_GAP_IN, QUOTE_RULE_PT, QUOTE_FOCAL_RULE_PT, quote_display_text, side_column_model, side_totals_model, side_total_text, STRIP_BAND_NAME, STRIP_CONTEXT_PT, STRIP_FOCAL_PT, STRIP_ROW_FILL, STRIP_WORDS, strip_label_text, strip_model, CONNECTOR_HEX, CONNECTOR_PT, WATERFALL_BAR_GAP, WATERFALL_INSIDE_SHARE, inside_label_hex, scatter_label_indices, scatter_section_is_focal, waterfall_fills, waterfall_model, DIVIDER_NUMBER_SCALE, DIVIDER_TITLE_SCALE, GRIDLINE_HEX, GRIDLINE_PT, SEPARATOR_HEX, SEPARATOR_PT, deck_font, key_slide_ids, key_slide_palette, resolve_asset, spotlight_palette, spotlight_slide_ids, ASSET_ROOTS, estimate_text_width_in, load_spec_from_path, title_font, nice_axis_bounds, protect_vi_compound_linebreaks, resolve_point_role_colours, series_values_by, slide_footer_text, evidence_ref_label, has_title_slide, title_slide_lines, stack_axis_bounds, stack_emission, stack_legend_specs, stack_spans, table_model, type_scale, design_system, callout_fill_hex, chrome_token, divider_scales, moment_tokens, note_axis, statement_columns
 
 SLIDE_WIDTH_PT = 960.0  # a 13.33 in PPTX slide is 960 pt wide; HTML type is sized as a share of the slide width
 CHART_ZONE_HEIGHT_IN = 5.15  # usual chart zone height in the .pptx (`compute_panel_bboxes` default), for finish `chart_height_in`
-from spec_digest import file_sha256, spec_sha256
-from chart_marks import ON_CHART_FAMILIES, choose_position, note_targets, point_value
+from spec_digest import deck_digest, file_sha256
+from chart_marks import ON_CHART_FAMILIES, choose_position, mark_targets, note_targets, point_value
 from color_contrast import inside_label_hex, readable_text_hex
 
 PREVIEW_RENDER_SOURCE = "pillow_preview"
@@ -783,6 +783,16 @@ def render_svg_chart_panel(
     if chart_family == "horizontal_bar_chart":
         y_title = x_title = ""
     pad_top = max(24.0, fs("data_label") * 1.8) + (fs("axis_title") * 1.5 if y_title else 0.0)
+    # PAT-VIS-017 (D-127): numbered marks of this panel take a dot beyond each marked bar's value label
+    from pptx_renderer import mark_radius_in
+
+    panel_marks = [tg for _, tg in sorted(mark_targets(slide_spec).items()) if tg["panel_id"] == str(panel.get("panel_id"))]
+    mark_r = mark_radius_in(ts) * 72.0 * pt_units
+    if panel_marks:
+        if chart_family == "horizontal_bar_chart":
+            pad_right += 2 * mark_r + 10
+        else:
+            pad_top += 2 * mark_r + 4
     pad_bottom = max(44.0, fs("category_tick") * 2.6) + (fs("axis_title") * 1.5 if x_title and show_x_labels else 0.0)
     plot_w = max(svg_w - pad_left - pad_right, 120)
     plot_h = max(svg_h - pad_top - pad_bottom, 120)
@@ -804,6 +814,7 @@ def render_svg_chart_panel(
                 break
             y_min -= 0.1 * y_span
             y_span = max(y_max - y_min, 1e-6)
+    note_axis("html", slide_spec.get("slide_id", "?"), panel, y_min, y_max)
 
     def y_to_px(val: float) -> float:
         return pad_top + (1.0 - (val - y_min) / y_span) * plot_h
@@ -1331,6 +1342,52 @@ def render_svg_chart_panel(
         for n, band_el in enumerate(bands):
             svg_els.insert(band_slot + n, band_el)
 
+    # 7. PAT-VIS-017 (D-127): a numbered dot beyond one bar's value label, or a dashed outline around adjacent bars with
+    # its number at a corner (top left on columns, top right on horizontal bars), as in the PPTX.
+    if panel_marks:
+        mark_hex = (palette.get("two_tier_accent") or {}).get("primary_focal_hex", "#D95F02")
+        labels = {i: str(dp.get("formatted_label") or dp.get("value", "")) for i, dp in enumerate((panel.get("series") or [{}])[0].get("data_points") or [])}
+        n_rows = max(len(categories), 1)
+
+        def bar_tip(i: int) -> Tuple[float, float]:
+            v = min(point_value(panel, i) or 0.0, y_max)
+            if chart_family == "horizontal_bar_chart":
+                end_x = pad_left + (v - y_min) / y_span * plot_w
+                return end_x + 8 + text_units(labels.get(i, ""), "data_label"), pad_top + (i + 0.5) * plot_h / n_rows
+            return cat_to_x(i), y_to_px(v) - 6 - fs("data_label") * 0.85
+
+        def number_dot(cx: float, cy: float, num: int) -> str:
+            return (
+                f'<circle class="mark-dot" cx="{cx:.1f}" cy="{cy:.1f}" r="{mark_r:.1f}" fill="{mark_hex}" />'
+                f'<text class="mark-num" x="{cx:.1f}" y="{cy + fs("data_label") * 0.35:.1f}" text-anchor="middle" fill="#FFFFFF" font-weight="700" '
+                f'font-size="{fs("data_label")}" data-pt="{ts["data_label"]}">{num}</text>'
+            )
+
+        for tg in panel_marks:
+            i, j = tg["start"], tg["end"]
+            group = [f'<g class="ann-note numbered-mark" data-mark="{tg["number"]}">']
+            if j is None:
+                tx, ty = bar_tip(i)
+                cx, cy = (tx + 4 + mark_r, ty) if chart_family == "horizontal_bar_chart" else (tx, ty - mark_r - 2)
+            else:
+                tips = [bar_tip(k) for k in range(i, j + 1)]
+                if chart_family == "horizontal_bar_chart":
+                    left, right = pad_left - 2, max(x for x, _ in tips) + 10
+                    top, bottom = pad_top + i * plot_h / n_rows + 2, pad_top + (j + 1) * plot_h / n_rows - 2
+                    cx, cy = right, top
+                else:
+                    step = plot_w / n_rows
+                    left, right = pad_left + i * step + 3, pad_left + (j + 1) * step - 3
+                    top, bottom = min(y for _, y in tips) - 4, y_to_px(max(y_min, 0.0)) + 3
+                    cx, cy = left, top
+                group.append(
+                    f'<rect class="mark-outline" x="{left:.1f}" y="{top:.1f}" width="{right - left:.1f}" height="{bottom - top:.1f}" fill="none" '
+                    f'stroke="{mark_hex}" stroke-width="{1.5 * pt_units:.2f}" stroke-dasharray="{5 * pt_units:.1f} {3 * pt_units:.1f}" aria-hidden="true" />'
+                )
+            group.append(number_dot(cx, cy, tg["number"]))
+            group.append("</g>")
+            svg_els.extend(group)
+
     svg_els.append("</svg>")
     return "\n".join(svg_els)
 
@@ -1473,7 +1530,10 @@ def render_html_table(slide: Dict[str, Any], deck_meta: Dict[str, Any]) -> str:
             for i, t in enumerate(k["edge_labels"]) if not k["continuous"] or i in (0, last)
         )
         unit = f'<span class="heat-unit">{esc(k["unit"])}</span>' if k["unit"] else ""
-        key_html = f'<div class="heat-key">{unit}<div class="heat-scale"><div class="heat-swatches">{swatches}</div>{labels}</div></div>'
+        # run 4: the last tick label is centred on the scale's right end; leave half its width beside it (digits are 1ch)
+        room = len(str(k["edge_labels"][last])) / 2 + 0.3 if k["edge_labels"] else 0.8
+        key_html = (f'<div class="heat-key">{unit}<div class="heat-scale" style="margin-right: {room:g}ch">'
+                    f'<div class="heat-swatches">{swatches}</div>{labels}</div></div>')
     return (
         f'{key_html}<table class="data-table{" heat" if m["has_heat"] else ""}" style="--table-focal: {focal_hex}">{caption}<thead>{"".join(head)}</thead>'
         f'<tbody>{body}</tbody>{f"<tfoot>{foot}</tfoot>" if foot else ""}</table>'
@@ -1487,14 +1547,14 @@ def css_font_stack(face: str) -> str:
 
 
 def html_statement_grid(word_jobs: Dict[str, Any], rec_obj: Dict[str, Any], rec_raw: str, deck_lang: str) -> str:
-    """D-064 statement body: grid of max(3, steps) columns; the card spans all but the last; one tile or the side image
-    sits beside it; two or more steps or tiles form the next row."""
+    """D-064 statement body, on the same grid as PowerPoint (`statement_columns`): the main card, one tile or the side image
+    beside it, and the steps as the next row. D-143: without a callout text there is no main card and no heading."""
     import base64
     import mimetypes
 
     steps = [st for st in (word_jobs.get("implementation_steps") or []) if str(st.get("title", "")).strip()][:4]
     tiles = word_jobs.get("step_style") == "big_number"
-    cols = max(3, len(steps))
+    cols, hero_cols = statement_columns(word_jobs)
     esc = lambda t: html.escape(protect_vi_compound_linebreaks(str(t), deck_lang))  # noqa: E731
 
     def step_html(st: Dict[str, Any], style: str) -> str:
@@ -1507,17 +1567,18 @@ def html_statement_grid(word_jobs: Dict[str, Any], rec_obj: Dict[str, Any], rec_
     hero_default = ("Ý nghĩa" if deck_lang == "vi" else "What this means") if rec_obj.get("kind") == "implication" else (
         "Quyết định cần phê duyệt hôm nay" if deck_lang == "vi" else "PRIMARY ACTION REQUESTED TODAY"
     )
+    has_hero = bool(rec_raw.strip())
     parts = [
-        f'<div class="hero-action-box" style="grid-column: 1 / span {cols - 1}">'
+        f'<div class="hero-action-box" style="grid-column: 1 / span {hero_cols}">'
         f'<div class="rec-label">{html.escape(str(rec_obj.get("header_label") or hero_default))}</div>'
         f'<div class="hero-action-text">{apply_color_tie_html(rec_raw, rec_obj.get("color_tie_spans") or [], deck_lang)}</div></div>'
-    ]
+    ] if has_hero else []
     row = steps
     image = word_jobs.get("side_image") or {}
-    if tiles and len(steps) == 1:
+    if has_hero and tiles and len(steps) == 1:
         parts.append(step_html(steps[0], f"grid-column: {cols}; grid-row: 1"))
         row = []
-    elif image:
+    elif has_hero and image:
         src = resolve_asset(str(image.get("path", "")))
         if src is not None:
             mime = mimetypes.guess_type(src.name)[0] or "image/png"
@@ -1526,7 +1587,7 @@ def html_statement_grid(word_jobs: Dict[str, Any], rec_obj: Dict[str, Any], rec_
                 f'<div class="side-image" style="grid-column: {cols}; grid-row: 1">'
                 f'<img src="data:{mime};base64,{data}" alt="{html.escape(str(image.get("alt_text", "")))}"></div>'
             )
-    parts += [step_html(st, f"grid-column: {i + 1}; grid-row: 2") for i, st in enumerate(row)]
+    parts += [step_html(st, f"grid-column: {i + 1}; grid-row: {1 + has_hero}") for i, st in enumerate(row)]
     return f'<div class="statement-grid{" tiles" if tiles else ""}" style="grid-template-columns: repeat({cols}, 1fr)">{"".join(parts)}</div>'
 
 
@@ -1634,12 +1695,21 @@ def compile_html(spec_dict: Dict[str, Any], output_path: Path) -> Path:
             if reading_note_raw
             else ""
         )
+        basis_raw = str(word_jobs.get("basis_line", "")).strip()  # D-128 / PAT-VIS-016: above the reading note, in its style
+        if basis_raw:
+            reading_note_html = (
+                '<div class="reading-note basis-line">'
+                + html.escape(protect_vi_compound_linebreaks(("Cơ sở: " if deck_lang == "vi" else "Basis: ") + basis_raw, deck_lang))
+                + "</div>"
+                + reading_note_html
+            )
 
         vis_spec = slide.get("visual_spec") or {}
         panels = vis_spec.get("panels") or []
 
         # Annotations & Recommendation Callout HTML (Jobs 5 & 6)
         on_chart_notes = note_targets(slide, deck_lang) if layout_type not in ("diagram", "data_table", "statement_or_transition", "image_evidence", "image_grid", "quote_evidence") else {}
+        mark_numbers = {i: tg["number"] for i, tg in mark_targets(slide).items()}  # PAT-VIS-017: the item carries its mark's number
 
         def annotation_cards(include: Any = ()) -> List[str]:
             """Cards for the annotations not drawn on a chart (D-074), plus any note the chart could not place."""
@@ -1648,6 +1718,9 @@ def compile_html(spec_dict: Dict[str, Any], output_path: Path) -> Path:
                 if a_idx in on_chart_notes and a_idx not in include:
                     continue
                 ann_body = apply_color_tie_html(str(ann.get("text", "")), ann.get("color_tie_spans") or [], deck_lang)
+                if a_idx in mark_numbers:
+                    out.append(f'<div class="ann-card numbered"><span class="mark-badge" aria-label="Mark {mark_numbers[a_idx]}">{mark_numbers[a_idx]}</span><div class="ann-body">{ann_body}</div></div>')
+                    continue
                 out.append(f'<div class="ann-card"><div class="ann-body">{ann_body}</div></div>')
             return out
 
@@ -1674,28 +1747,8 @@ def compile_html(spec_dict: Dict[str, Any], output_path: Path) -> Path:
 
         if layout_type == "executive_summary":
             body_html = executive_summary_html(word_jobs, deck_lang)
-        elif layout_type == "statement_or_transition" and rec_raw:
-            body_html = html_statement_grid(word_jobs, rec_obj, rec_raw, deck_lang)
         elif layout_type == "statement_or_transition":
-            steps_html = "".join(
-                f'<div class="pillar-card"><h4>{html.escape(protect_vi_compound_linebreaks(str(st.get("title", "")), deck_lang))}</h4>'
-                f'<p>{html.escape(protect_vi_compound_linebreaks(str(st.get("description", "")), deck_lang))}</p></div>'
-                for st in (word_jobs.get("implementation_steps") or [])[:4]
-            )
-            hero_default = ("Ý nghĩa" if deck_lang == "vi" else "What this means") if rec_obj.get("kind") == "implication" else (
-                "Quyết định cần phê duyệt hôm nay" if deck_lang == "vi" else "PRIMARY ACTION REQUESTED TODAY"
-            )
-            hero_label = html.escape(str(rec_obj.get("header_label") or hero_default))
-            body_html = f"""
-            <div class="statement-layout">
-              <div class="hero-action-box">
-                <div class="rec-label">{hero_label}</div>
-                <div class="hero-action-text">{apply_color_tie_html(rec_raw, rec_obj.get("color_tie_spans") or [], deck_lang)}</div>
-              </div>
-              <div class="pillars-grid">{steps_html}
-              </div>
-            </div>
-            """
+            body_html = html_statement_grid(word_jobs, rec_obj, rec_raw, deck_lang)
         elif layout_type == "diagram":
             side_container = f'<div class="side-zone">{"".join(side_cards_html)}</div>' if side_cards_html else ""
             body_html = f'<div class="slide-body layout-diagram"><div class="diagram-zone">{render_html_diagram(slide, deck_meta)}</div>{side_container}</div>'
@@ -1842,7 +1895,7 @@ def compile_html(spec_dict: Dict[str, Any], output_path: Path) -> Path:
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="slide-spec-sha256" content="{spec_sha256(digest_spec)}" />
+  <meta name="slide-spec-sha256" content="{deck_digest(digest_spec)}" />
   <title>{html.escape(str(deck_meta.get("deck_id", "Data Story Slide Deck Deck")))}</title>
   <script>
       // D-048 X1: page errors are kept for the `#qa` report (html_qa.py)
@@ -2108,6 +2161,25 @@ def compile_html(spec_dict: Dict[str, Any], output_path: Path) -> Path:
     }}
     .ann-card {{
       background: var(--panel-bg);  /* fill only, no outline (ANTI-DSN-002) */
+    }}
+    .ann-card.numbered {{  /* PAT-VIS-017: the item's number, as on the chart */
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+    }}
+    .mark-badge {{
+      flex: 0 0 auto;
+      width: calc(var(--pt) * {ts["data_label"] * 1.75:g});
+      height: calc(var(--pt) * {ts["data_label"] * 1.75:g});
+      margin-top: 0.1em;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #FFFFFF;
+      font-weight: 700;
+      font-size: calc(var(--pt) * {ts["data_label"]:g});
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }}
     .ann-anchor {{
       font-weight: 700;
@@ -2864,6 +2936,13 @@ def render_png_chart_panel(
         pad_r += int(max(f_lbl_b.getlength(t) for t in [side_model["title"]] + [r[0] for r in side_model["rows"]])) + 16
     pad_t = 52
     pad_b = 54
+    # PAT-VIS-017 (D-127): the preview draws a numbered dot at each mark and skips the outline
+    png_marks = [tg for _, tg in sorted(mark_targets(slide_spec).items()) if tg["panel_id"] == str(panel.get("panel_id"))]
+    if png_marks:
+        if chart_family == "horizontal_bar_chart":
+            pad_r += 40
+        else:
+            pad_t += 30
     plot_x = px + pad_l
     plot_y = py + pad_t
     plot_w = max(pw - pad_l - pad_r, 120)
@@ -3112,6 +3191,22 @@ def render_png_chart_panel(
                 tw = draw.textbbox((0, 0), lbl_s, font=f_lbl_b)[2]
                 ly = lbl_bot + 4 if val < 0 else lbl_top - 24
                 draw.text((bx + w / 2 - tw / 2, ly), lbl_s, fill=text_primary, font=f_lbl_b)
+
+    if png_marks and chart_family in ("horizontal_bar_chart", "vertical_bar_chart"):
+        mark_hex = (palette.get("two_tier_accent") or {}).get("primary_focal_hex", "#D95F02")
+        dps = ((panel.get("series") or [{}])[0].get("data_points")) or []
+        for tg in png_marks:
+            i = tg["start"]
+            v = min(point_value(panel, i) or 0.0, y_max)
+            lbl_s = str(dps[i].get("formatted_label") or dps[i].get("value", "")) if i < len(dps) else ""
+            if chart_family == "horizontal_bar_chart":
+                cx = plot_x + (v - y_min) / y_span * plot_w + 8 + f_lbl_b.getlength(lbl_s) + 18
+                cy = plot_y + (i + 0.5) * plot_h / max(len(categories), 1)
+            else:
+                cx, cy = idx_to_x(i), val_to_y(v) - 24 - 16
+            draw.ellipse([cx - 14, cy - 14, cx + 14, cy + 14], fill=mark_hex)
+            num = str(tg["number"])
+            draw.text((cx - f_lbl_b.getlength(num) / 2, cy - 10), num, fill="#FFFFFF", font=f_lbl_b)
 
 
 def draw_png_diagram(draw: ImageDraw.ImageDraw, slide: Dict[str, Any], deck_meta: Dict[str, Any]) -> None:
@@ -3431,37 +3526,39 @@ def export_slide_pngs(spec_dict: Dict[str, Any], png_dir: Path) -> List[Path]:
                 if i < len(points) - 1:
                     draw.line([(86, y0 + row_h - 10), (1834, y0 + row_h - 10)], fill=rule, width=1)
         elif layout_type == "statement_or_transition":
-            n_steps = len([st for st in word_jobs.get("implementation_steps") or [] if str(st.get("title", "")).strip()][:4])
-            grid_cols = max(3, n_steps)
+            grid_cols, hero_cols = statement_columns(word_jobs)
             col_px = (1748 - 36 * (grid_cols - 1)) / grid_cols
-            hero_right = int(86 + col_px * (grid_cols - 1) + 36 * (grid_cols - 2))  # D-064: card spans all columns but the last
-            draw.rounded_rectangle([86, 215, hero_right, 495], radius=16, fill=shaded_hex)
-            rec_obj = word_jobs.get("recommendation_callout") or {}
-            hdr_default = ("Ý nghĩa" if deck_lang == "vi" else "What this means") if rec_obj.get("kind") == "implication" else (
-                "Quyết định cần phê duyệt hôm nay" if deck_lang == "vi" else "PRIMARY ACTION REQUESTED TODAY"
-            )
-            draw.text((126, 245), str(rec_obj.get("header_label") or hdr_default), fill=accent_hex, font=f_body_b)
-            draw_colored_paragraph_pil(
-                draw,
-                x=126,
-                y=295,
-                max_w=hero_right - 166,
-                text=str(rec_obj.get("text", "")),
-                spans=rec_obj.get("color_tie_spans") or [],
-                default_hex=text_primary,
-                font_reg=load_ttf_font(25, bold=False),
-                font_bold=load_ttf_font(25, bold=True),
-                line_height=38,
-                default_bold=False,
-                deck_lang=deck_lang,
-            )
+            hero_right = int(86 + col_px * hero_cols + 36 * (hero_cols - 1))
+            has_hero = bool(str((word_jobs.get("recommendation_callout") or {}).get("text", "")).strip())
+            if has_hero:  # D-143: no callout text, no main card and no heading
+                draw.rounded_rectangle([86, 215, hero_right, 495], radius=16, fill=shaded_hex)
+                rec_obj = word_jobs.get("recommendation_callout") or {}
+                hdr_default = ("Ý nghĩa" if deck_lang == "vi" else "What this means") if rec_obj.get("kind") == "implication" else (
+                    "Quyết định cần phê duyệt hôm nay" if deck_lang == "vi" else "PRIMARY ACTION REQUESTED TODAY"
+                )
+                draw.text((126, 245), str(rec_obj.get("header_label") or hdr_default), fill=accent_hex, font=f_body_b)
+                draw_colored_paragraph_pil(
+                    draw,
+                    x=126,
+                    y=295,
+                    max_w=hero_right - 166,
+                    text=str(rec_obj.get("text", "")),
+                    spans=rec_obj.get("color_tie_spans") or [],
+                    default_hex=text_primary,
+                    font_reg=load_ttf_font(25, bold=False),
+                    font_bold=load_ttf_font(25, bold=True),
+                    line_height=38,
+                    default_bold=False,
+                    deck_lang=deck_lang,
+                )
             pillars = [
                 (str(st.get("title", "")), str(st.get("description", "")), bool(st.get("focal")))
                 for st in (word_jobs.get("implementation_steps") or [])[:4] if str(st.get("title", "")).strip()
             ]
             tiles_pil = word_jobs.get("step_style") == "big_number"
             p_w = int(col_px)
-            slots = [(hero_right + 36, 215, 495)] if tiles_pil and len(pillars) == 1 else [(86 + i * (p_w + 36), 535, 815) for i in range(len(pillars))]
+            top = 535 if has_hero else 215
+            slots = [(hero_right + 36, 215, 495)] if has_hero and tiles_pil and len(pillars) == 1 else [(86 + i * (p_w + 36), top, top + 280) for i in range(len(pillars))]
             for (pt, pd, focal), (px_c, top_y, bottom_y) in zip(pillars, slots):
                 draw.rounded_rectangle([px_c, top_y, px_c + p_w, bottom_y], radius=12, fill=panel_bg)
                 if tiles_pil:
@@ -3516,14 +3613,16 @@ def export_slide_pngs(spec_dict: Dict[str, Any], png_dir: Path) -> List[Path]:
                 else:
                     render_png_chart_panel(draw, panels[0], (cx_chart, 200, p_w, chart_px_h), slide, deck_meta)
                 sy = 200
+                png_nums = {id(a): mk["number"] for a_i, mk in mark_targets(slide).items() for a in [(word_jobs.get("annotations") or [])[a_i]]}
                 for ann in word_jobs.get("annotations") or []:
                     draw.rounded_rectangle([sx, sy, sx + sw, sy + 185], radius=12, fill=panel_bg, outline="#D1D5DB", width=1)
+                    num_prefix = f"({png_nums[id(ann)]}) " if id(ann) in png_nums else ""  # PAT-VIS-017: the item's mark number
                     draw_colored_paragraph_pil(
                         draw,
                         x=sx + 20,
                         y=sy + 20,
                         max_w=sw - 40,
-                        text=str(ann.get("text", "")),
+                        text=num_prefix + str(ann.get("text", "")),
                         spans=ann.get("color_tie_spans") or [],
                         default_hex=text_primary,
                         font_reg=f_body,
@@ -3687,6 +3786,9 @@ def export_slide_pngs(spec_dict: Dict[str, Any], png_dir: Path) -> List[Path]:
         if reading_note_pil:
             prefix = "Lưu ý: " if deck_lang == "vi" else "Note: "
             draw.text((86, 990), protect_vi_compound_linebreaks(prefix + reading_note_pil, deck_lang), fill=muted, font=f_foot)
+        basis_pil = str(word_jobs.get("basis_line", "")).strip()  # D-128 / PAT-VIS-016
+        if basis_pil:
+            draw.text((86, 968 if reading_note_pil else 990), protect_vi_compound_linebreaks(("Cơ sở: " if deck_lang == "vi" else "Basis: ") + basis_pil, deck_lang), fill=muted, font=f_foot)
         if source_fn:
             draw.text((86, 1012), source_fn, fill=muted, font=f_foot)
 
@@ -3697,7 +3799,7 @@ def export_slide_pngs(spec_dict: Dict[str, Any], png_dir: Path) -> List[Path]:
         "render_source": PREVIEW_RENDER_SOURCE,
         "note": "Pillow re-implementation of the layout; not accepted as G4 evidence for pptx decks (D-020).",
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "slide_spec_sha256": spec_sha256(digest_spec),
+        "slide_spec_sha256": deck_digest(digest_spec),
         "slide_count": len(exported),
         "pngs": [{"file": f.name, "sha256": file_sha256(f)} for f in exported],
     }

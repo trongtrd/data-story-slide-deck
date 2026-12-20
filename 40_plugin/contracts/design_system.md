@@ -83,6 +83,8 @@ Editorial decks are written on a template generated from python-pptx's default (
 
 **Content digest:** `spec_digest.content_digest` hashes the spec without its `finish` blocks and generated QA results (`g4_review_audit`, `rendered_png_qa`). Any other change, including typography and the design system, changes it; the finish pass (step 6) is rejected when it does.
 
+**Deck digest (`D-146`):** every compiled deck and render manifest carries `spec_digest.deck_digest`, which leaves out only the generated QA results. The `finish` blocks count, because they change the slides. Recording the review or the owner's decision therefore needs no rebuild.
+
 ## Finish pass (step 6)
 
 `deck-finisher` runs after the agent review and before the owner's G4 (`D-091`). It writes only a `finish` block per slide (and `deck_meta.title_slide.finish`):

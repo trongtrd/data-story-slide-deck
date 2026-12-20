@@ -1,32 +1,31 @@
 # Project Status (`00_admin/STATUS.md`)
 
-> **Last Updated:** 2026-12-03 07:30 (+07:00)
-> **Active Phase:** **P7 — Public Plugin Packaging & Release** (milestone A closed `D-039`; milestone B in progress)
-> **Latest Handoff:** `2026-12-03_0730_claude-code_rc2-and-f5.md` (internal handoff, not published)
+> **Last Updated:** 2026-12-20 (+07:00)
+> **Active Phase:** **P7 — finalized at `v0.2.0`** (`D-147`); no further work is planned
+> **Latest Handoff:** `2026-12-20_claude-code_v0.2.0-finalized.md` (internal handoff, not published)
 
 ## 1. Current State
 
-- **Released:** `trongtrd/data-story-slide-deck` is **public** with pre-release `v0.1.0-rc2` (`D-118`; rc1 `D-101`). Its history has no AI co-author; Contributors lists the owner only. Public `main` and a one-file `marketplace` branch (`D-117`); public `dfad517`, branch `f479155`; CI green on Ubuntu, Windows and macOS.
-- **Name:** Data Story Slide Deck (`data-story-slide-deck`, `D-099`); the Dropbox folder keeps its old name.
+- **Released:** `trongtrd/data-story-slide-deck` is **public** with release **`v0.1.0`** (2026-12-09, public `4e4739a`). **`v0.2.0` is finalized in this working copy; its publication waits for the owner's permission.**
+- **Product:** seven skills, 93 accepted knowledge cards, plugin 0.2.0, editorial design system, five colour kits, English and Vietnamese.
+- **New since `v0.1.0`** (`D-120` to `D-146`):
+  - a finished analysis to slides without changing what it concludes (`entry: compile`, `D-131` to `D-134`);
+  - every source statement and final word compared with the source (`deckctl.py trace`, `D-145`);
+  - planned charts and tables drawn before G3 is approved (`deckctl.py draft`, `D-144`), and changes after G3 reported (`D-138`);
+  - checks of titles, variety, significance, left-out estimates, label fit and bar labels (`D-123` to `D-143`);
+  - numbered chart marks, estimates from drivers and a decision audit (`D-127` to `D-130`);
+  - an accepted deck stays current after the owner's decision is recorded (`D-146`).
+- **Agent runs:** six decks with a person at the gates; the last three scored 16/20 (runs 5 to 7). Run 8 is cancelled (`D-147`). **No agent has used `draft` and `trace` in a real run.**
+- **Suite (2026-12-20, on the exported public tree):** lint 7 skills, 93/93 cards bound, negative 76/76, regression 408/408, runs 100/100 ×7, sync 0 drift, public audit 0 findings, clean install and smoke passed, Claude Code manifest valid.
 - **Workflow (`D-098`):** work only in the Dropbox copy, commit, then `python 50_evals/scripts/publish_public.py -m "<message>" [--push]`. The public clone is `C:\GitHub Projects\data-story-slide-deck`; never edit it by hand. Every push publishes to a public repository.
 - **Public tree:** excludes source notes, raw sources, dated handoffs, dated reports (`D-101`) and `90_archive/`.
-- **Product:** 87 accepted knowledge cards, seven skills, plugin 0.1.0, editorial design system (`D-065`-`D-097`), image and quote layouts (`D-104`-`D-108`).
-- **Cards of 2026-11-25:** `PRIN-AI-004` bound to G1 (`D-109`); `PAT-VIS-014`, `PAT-DSN-007`, `PAT-VIS-015`, `PAT-DSN-008` bound to the planner, reviewer and builder (`D-110`, `D-111`).
-- **Text geometry (`D-112`-`D-114`):** with PowerPoint on Windows, `qa` measures every text frame (TB1-TB5) and the validator cross-checks the overlap flag; the showcase is measured (190 frames, 0 errors).
-- **README (`D-102`, `D-116`):** hero slide, try-it-without-an-agent block, "Why this exists", install table per agent, English and Vietnamese prompts, gallery, gate diagram, FAQ; a short `README.vi.md`; social preview uploaded by the owner. The tested/untested table is in `40_plugin/README.md` ("Status and limitations").
-- **Platform (`D-115`, `D-117`):** Codex discovery verified. Claude Code on Windows cannot add the full repository (`EPERM` above about 160 files); the `marketplace` branch (`<repo>.git#marketplace`) installs from GitHub 3 of 3 times, and the READMEs give that command.
-- **Feedback patch (`D-118`, `D-119`):** outside review triaged; F0-F4 done (QA covers every deck with `renders/qa_status.json`; research climax; primary estimate may be focal); `v0.1.0-rc2` published 2026-12-03. F5 checks all passed (owner's macOS PowerPoint and projector checks reported 2026-12-09).
-- **Suite:** lint 7 skills, 87/87 cards bound, negative 76/76, regression 249/249 with the default browser (`html_qa.py` skips a browser that returns an empty DOM), runs 100/100 ×6, sync 0 drift, audit 0 findings.
-- QA renders: PowerPoint first, else LibreOffice, else labelled previews (`D-044`). No AI attribution anywhere (`D-042`, `D-098`).
+- **No AI attribution anywhere** (`D-042`, `D-098`).
 
 ## 2. Remaining Work
 
-0. **Next:** tag `v0.1.0` and publish the full release (owner authorization): the notes in `README.md`, `README.vi.md` and the `40_plugin/README.md` table drop "rc2", then `publish_public.py --push`, the tag and the release. F5 is done (Excel chart-data window, Claude Code install on three OSes, PowerPoint on macOS, real projector).
-1. Optional: the owner sends the `EPERM` draft report (`50_evals/reports/2026-12-02_claude-code-eperm-issue-draft.md`).
-2. After the release: the demo GIF from a real agent session (`D-116`).
-3. Optional: `expected_signal` field and clustered-series warning (`D-111`); geometry phase 2; ablation run; ask GitHub Support to purge the three replaced commits.
-4. Deferred: three-column and Vietnamese evidence-column benchmarks (need a dataset with three honest criteria).
+1. **Publish `v0.2.0`**, once the owner permits: push, green CI on three systems, tag, release. Steps and release notes are in the latest handoff.
+2. Nothing else is planned. Ideas stay in `BACKLOG.md` and are taken up only on request: the demo GIF (`D-116`), redesign of an existing `.pptx` (`D-131`), the correction of the run 6 and run 7 decks.
 
 ## 3. Owner Inputs
 
-- Authorization for each public push and for the final release.
+- Authorization for each public push, workflow run and release.

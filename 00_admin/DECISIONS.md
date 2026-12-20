@@ -1105,3 +1105,267 @@ This is an **append-only** log of all project, knowledge-base, and product archi
 - **Context & Trade-off:** `D-118` §2-§3 changed two accepted cards. Setting them back to `draft` would have dropped them from the plugin bundle and failed the skill lint, so the revised text went to the owner as a packet (`50_evals/reports/2026-12-03_d118-card-revisions-for-review.md`, R1, R2, R2.3) while the live cards stayed accepted. The triage also corrected one fact: the validator already warned on a focal non-significant estimate.
 - **Decision:** The owner accepted R1, R2 and R2.3 as drafted. `PRIN-STR-003`, `CHK-REV-001` (G2.2) and `PRIN-VIS-006` take the packet's text with `revised: 2026-12-03 (D-119)`; `deck-context-griller` records `primary_research_question` for research decks; the validator and skills change with the cards.
 - **Boundary:** revising an accepted card goes through a review packet like this one, never through a `draft` status on the live card.
+
+### D-120 — `SRC-SEC-030` Review, Round 1: Conflicts and Implementation Order (2026-12-09)
+- **Status:** Accepted
+- **Context & Trade-off:** hire-your-mck (`SRC-SEC-030`) was registered with four conflicts (`CONF-021`-`CONF-024`) and six `proposed` cards; the owner reviews them through `50_evals/reports/2026-12-09_src-sec-030-card-batch-review.md`. Round 1 covered the conflicts and the order of work; the cards and their open points follow in later rounds.
+- **Decision:** the owner accepted all four recommendations.
+  1. **Density (`CONF-021`):** keep SWD; no character-count target, and no density option is opened now.
+  2. **Donut and marimekko (`CONF-022`):** keep the ban (`D-026`, `ANTI-VIS-003`); no new form.
+  3. **Web research (`CONF-023`):** inputs only stays the default (`PRIN-AI-003`); source tier and publication date are added for reports the user supplies; no web data path in `v0.2`.
+  4. **Corpus statistics (`CONF-024`):** heuristics only; a threshold enters a card or the validator only after it is set on our benchmarks and labelled a project heuristic.
+  5. **Order:** title checks (`PAT-TTL-002`), variety warnings (`PAT-DSN-009`), numbered marks (`PAT-VIS-017`), estimates (`PAT-VIS-016`), decision audit (`PAT-STR-005`); the compile rule (`PRIN-AI-005`) lands with `v0.2` item 3.
+- **Boundary:** the six cards stay `proposed` until the owner accepts them; no skill or script changes before that (`D-004`).
+
+### D-121 — `SRC-SEC-030` Review, Round 2: Open Points in the Cards (2026-12-09)
+- **Status:** Accepted
+- **Context & Trade-off:** Round 2 of `50_evals/reports/2026-12-09_src-sec-030-card-batch-review.md` settled the open points inside three `proposed` cards before their acceptance. The owner accepted all four recommendations.
+- **Decision:**
+  1. **Decision audit scope (`PAT-STR-005`):** the audit runs for every deck with `objective: decision` and is skipped for `shared_understanding`.
+  2. **Decision gates (`PAT-STR-005`):** gates go to the appendix by default; they move to the closing slide as step cards only when the owner chooses.
+  3. **Sensitivity view (`PAT-VIS-016`):** a driver table on the backup slide first (value, basis, low, high, result at low and high); a tornado chart is a later step.
+  4. **Untraced title number (`PAT-TTL-002`):** a warning first; raised to an error once the benchmarks and the accepted pilot show no false positives.
+- **Boundary:** the cards take these choices as `proposed` text; they still need the owner's acceptance before skills or scripts change (`D-004`).
+
+### D-122 — `SRC-SEC-030` Review, Round 3: Variety Thresholds and Marks Renderers (2026-12-09)
+- **Status:** Accepted
+- **Context & Trade-off:** Round 3 of `50_evals/reports/2026-12-09_src-sec-030-card-batch-review.md` settled the last open points, in `PAT-DSN-009` and `PAT-VIS-017`. The owner accepted both recommendations.
+- **Decision:**
+  1. **Variety thresholds (`PAT-DSN-009`):** device and layout shares are measured on the six benchmarks and the showcase first; each warning level is set a little above the highest measured value. The source's 40 % and 30 % are not used as starting values (`CONF-024`).
+  2. **Marks renderers (`PAT-VIS-017`):** numbered marks and outlines are drawn by the PowerPoint and HTML renderers in the same change, as `D-074` did for event notes; the Pillow previews may keep a simpler form.
+- **Boundary:** the cards stay `proposed` until the owner accepts them (`D-004`).
+
+### D-123 — `SRC-SEC-030` Cards Accepted; Status Changes Step by Step (2026-12-09)
+- **Status:** Accepted
+- **Context & Trade-off:** After Rounds 1-3 (`D-120`-`D-122`) the owner reviewed the six cards of `50_evals/reports/2026-12-09_src-sec-030-card-batch-review.md`. The skill lint fails when an `accepted` card is bound in no skill, and `D-120` §5 implements the cards one at a time; changing all six to `accepted` now would either break the suite or put rules into skills before their checks exist.
+- **Decision:**
+  1. **Accepted:** the owner accepted `PAT-STR-005`, `PAT-VIS-016`, `PRIN-AI-005`, `PAT-TTL-002`, `PAT-DSN-009` and `PAT-VIS-017` as drafted, with the Round 2-3 choices.
+  2. **Status per step:** each card keeps `status: proposed` with an acceptance note until its implementation step (`D-120` §5) lands; in that change it becomes `accepted` with `revised: <date> (D-123 accepted)`, is bound into its skills, and its validator or renderer checks arrive with tests. `PRIN-AI-005` waits for `v0.2` item 3.
+- **Boundary:** the card text is settled; a change before its step lands needs the owner's review like any card edit.
+- **Index:** a card joins `20_knowledge/INDEX.md` in the step that makes it `accepted`, because `INDEX.md` is copied whole into the plugin bundle, which holds accepted cards only.
+
+### D-124 — Title Checks: No New Spec Fields Yet; Real Series Names in Scenarios After Step 5 (2026-12-10)
+- **Status:** Accepted
+- **Context & Trade-off:** Step 1 of `D-120` §5 (`PAT-TTL-002`, `052542b`) reads title numbers and count words from the title text. Dedicated spec fields would make the checks exact but add schema and skill work while the checks are still warnings. The benchmark scenarios declare `linked_series_or_category: focal series`, so the tie-span accent check never fires on them.
+- **Decision:** the owner accepted both recommendations.
+  1. **Spec fields:** no `title_numbers[]` or `count_word` field now; add them when the untraced title-number check becomes an error (`D-121` §4).
+  2. **Scenario links:** the benchmark scenarios switch to real series or category names after step 5 (`PAT-STR-005`), regenerated through `build_benchmark_fixtures.py`.
+- **Boundary:** no schema, skill or scenario change in this decision.
+
+### D-125 — `PAT-DSN-009` Variety Warnings: What Counts, Thresholds and Parallel Sets (2026-12-10)
+- **Status:** Accepted
+- **Context & Trade-off:** `D-122` §1 sets each variety threshold a little above the highest value measured on the benchmark runs. Measured on the six runs on 2026-12-10 (content slides only, dividers, executive summaries and statements left out): each deck has 3-5 content slides; one conclusion device covers 50-100 % of them (annotation and callout together on most chart slides) with runs of up to five; one layout covers 50-100 %. A threshold above 100 % would never fire, and no run is long enough to calibrate a share on. The spec has no element for side-panel value rows and no way to declare a parallel set. The owner accepted all four recommendations.
+- **Decision:**
+  1. **Devices:** a slide's conclusion device is the set it carries among `annotations`, `recommendation_callout` and `recommendation_line`, or `title_only`; annotation and callout together count as one device of their own. The share check (one device on more than half, from the card's "most") and the run check (three content slides in a row, from the card) run only on decks of six or more content slides, one above the largest benchmark. Both are provisional project heuristics, untested on data until a benchmark reaches that size (`CONF-024`).
+  2. **Layouts:** one `layout_type` on more than half of a deck of fifteen or more content slides (the card's size and "most"); provisional and untested on data.
+  3. **Value rows:** no check until the spec has a value-row element; the card text is unchanged.
+  4. **Parallel sets:** an optional `layout_spec.parallel_set` id, set by `deck-visual-planner`; three slides in a row with the same device are not warned when they share one `parallel_set`. No set is inferred from matching layouts or forms.
+- **Boundary:** all checks are warnings (`D-120` §4); chart forms are never counted (`CONF-007`).
+
+### D-126 — `PAT-DSN-009` Provenance Matches `D-125` (2026-12-10)
+- **Status:** Accepted
+- **Context & Trade-off:** The `PAT-DSN-009` Provenance line still said its thresholds sit a little above the highest measured benchmark value (`D-122` §1); `D-125` took them from the card's wording instead, because the benchmarks are too short. The card is accepted, so the change went through a review packet (`D-119`): `50_evals/reports/2026-12-10_pat-dsn-009-provenance-revision.md`.
+- **Decision:** the owner accepted P1. The Provenance sentence now names the thresholds provisional heuristics taken from the card's wording (`D-125`); the card gets `revised: "2026-12-10 (D-123 accepted; D-126 provenance)"`.
+- **Boundary:** no change to §1-§6, the validator or the skills.
+
+### D-127 — `PAT-VIS-017` Numbered Marks: Field, Fallback and Previews (2026-12-10)
+- **Status:** Accepted
+- **Context & Trade-off:** Step 3 of `D-120` §5. The card proposes a `word_jobs.annotations[].marker` field holding a number and an anchor; annotations already carry `anchor_data_point` and `anchor_end_data_point` (`D-073`), so a second anchor would repeat them. The card says what happens on an unsupported chart (fall back to `PAT-VIS-012` notes) but not what happens to the numbers in the text. `D-122` §2 lets the Pillow previews keep a simpler form. The owner accepted all three recommendations.
+- **Decision:**
+  1. **Field:** `marker` is an integer (1-3) on an annotation; the mark's place comes from the existing `anchor_data_point` (one bar) or `anchor_data_point` to `anchor_end_data_point` (adjacent bars, drawn as an outline). An annotation with a drawn marker is never also drawn as a `PAT-VIS-012` note; it stays a text item in the side panel or strip, with the same number. The card text is unchanged.
+  2. **Fallback:** where marks cannot be drawn (not a single-series vertical or horizontal bar chart, a negative value, a threshold line, or an anchor that does not resolve), the annotation loses its number in the text too, is treated as an ordinary annotation (`PAT-VIS-012` note when it qualifies, else a card), and the validator warns.
+  3. **Previews:** the Pillow previews draw a numbered dot at each mark and skip the dashed outline.
+- **Boundary:** all `PAT-VIS-017` checks are warnings; the marks count against the emphasis budget (`PRIN-DSN-008`), which the skills state.
+
+### D-128 — `PAT-VIS-016` Estimates: Registry, Basis Line and Driver Table (2026-12-11)
+- **Status:** Accepted
+- **Context & Trade-off:** Step 4 of `D-120` §5. The card proposes a `formula` over input ids, `estimate: true`, `assumptions[]` and per-driver ranges, but not where they live in the spec, how the basis reaches the slide in this step, or how the driver table is built. The table spec already has one focal row (`PAT-VIS-006`), so a driver table needs no new renderer (`D-121` §3). No benchmark carries an estimate. The owner accepted all four recommendations.
+- **Decision:**
+  1. **Registry:** a deck-level `estimates[]` beside `slides`: `estimate_id`, `value`, `formula` (numbers, driver ids, + - * / and brackets, read by a parser that only does arithmetic), `drivers[]` (`driver_id`, `label`, `value`, `value_label`, `source_cell_ref` or `basis`, `range` with `low`, `high`, `basis`) and `assumptions[]`. A data point or table cell that shows an estimate names it with `estimate_id` instead of a `source_cell_ref`; the estimate's drivers carry the tracing.
+  2. **Basis line:** a slide that shows an estimate carries `word_jobs.basis_line`, written by `deck-builder` and drawn like the reading note, directly above it ('Basis:' / 'Cơ sở:'); it names every driver's `value_label`. The number-card strip and the build-up slide wait for a later step.
+  3. **Driver table:** an ordinary `data_table` appendix slide with `table_spec.sensitivity_for: <estimate_id>`, one row per driver (`row_id` = `driver_id`) with number columns `low`, `high`, `result_low` and `result_high`; the validator recomputes the results, checks the order by swing, the one focal row on the largest swing, and each driver's value inside its range. A tornado chart is a later step.
+  4. **Level and data:** all `PAT-VIS-016` checks are warnings; tested in EN and VI only, and an estimate joins a benchmark scenario when the scenarios are revised after step 5 (`D-124` §2).
+- **Boundary:** `PRIN-VIS-006` keeps model output from a study; this covers the deck's own estimates.
+
+### D-129 — `PAT-STR-005` Decision Audit: Level, Tracing, Title Range and Gate Placement (2026-12-11)
+- **Status:** Accepted
+- **Context & Trade-off:** Step 5 of `D-120` §5. `D-121` §1-§2 settled the scope and the default gate placement. The card does not say how strict the checks are, how a number in the audit is traced before `slide_spec.yaml` exists, how a title is tested against the range, or how the owner's choice of the closing slide is recorded. No benchmark scenario sets `objective`, so all six runs default to `decision` and carry no audit. The owner accepted all four recommendations.
+- **Decision:**
+  1. **Level:** every `PAT-STR-005` check is a warning, including a missing `decision_audit` on an `objective: decision` storyline; the benchmark scenarios gain an audit in the revision of `D-124` §2.
+  2. **Tracing:** every audit finding that carries a number has a `source_cell_ref` (checked against `inputs/` like the evidence ledger), a `basis` (a one-line calculation from traced inputs, which `deck-builder` later turns into an `estimates[]` entry, `D-128`) or `open_question: true`; otherwise the validator warns.
+  3. **Title range:** a G2 title that states the range's `low` or `high` (within rounding) and not its `base`, without a case word ("high case", "low case", "up to", "at least"; VI "kịch bản cao", "kịch bản thấp", "tối đa", "ít nhất"), is warned. The validator does not guess which title number is the headline.
+  4. **Gate placement:** `decision_audit.gates_placement: appendix | closing` (default `appendix`); `closing` needs `owner_choice: true`, and then every gate has `placement: main`. This step checks the storyline only; gate slides use the existing layouts (an appendix table, or step cards under the primary action, `PAT-STR-003`), with no new renderer.
+- **Boundary:** the card text is unchanged; it becomes `accepted` in the same change (`D-123`).
+
+### D-130 — Audit Findings Reach the Slides: `audit_refs`, Open Questions and Gate Slides (2026-12-11)
+- **Status:** Accepted
+- **Context & Trade-off:** `D-129` checks the decision audit in the storyline only. Nothing links a finding to a slide, so a finding placed in the main deck or the appendix can be lost before G4. Read against their slides, all four decision benchmarks place their gates in the appendix and none has a gate slide; the showcase has no audit. Finding the link from numbers alone would misfire on small values (0, 6, 12) and cannot cover a finding with no number; a slide number in the storyline would be set before the appendix is settled and would need a new G2 stamp. The owner accepted all three recommendations.
+- **Decision:**
+  1. **Link:** `claim_evidence_contract.audit_refs[]` on a slide names the findings it shows (`strongest_alternative`, `flip_point`, `range`, `constraints[0]`, `gates[1]`). At G4 the validator warns when a finding placed `main` or `appendix` has no slide, sits only in the other part of the deck, shows none of its numbers on the slides that name it, or when a ref names no finding.
+  2. **Open questions:** a finding with `open_question: true` needs no slide; it is asked before G2. Any other placed finding must be visible on a slide; speaker notes alone do not count.
+  3. **Sample decks:** each of the four decision benchmarks and the showcase gains one appendix gate slide (`data_table`: metric, threshold, when, response); the showcase gains a `decision_audit`.
+- **Boundary:** warnings only (`D-129` §1); the text of `PAT-STR-005` is unchanged; no new renderer.
+
+### D-131 — Compile Entry Point: Finished Analysis First, Warnings, New Vietnamese Benchmark (2026-12-12)
+- **Status:** Accepted
+- **Context & Trade-off:** `v0.2` item 3 holds two jobs: carrying a finished analysis onto slides without changing its meaning (`PRIN-AI-005`), and redesigning an approved `.pptx` (item 3 of the 2026-12-01 feedback, which advises assessing demand before extending the architecture; `D-012` deferred it past the MVP). The first job fits the existing G1-G4 pipeline; the second needs a `.pptx` reader and in-place editing, because the renderer builds a new deck from the spec and would not keep the owner's charts and notes. The owner accepted all four recommendations.
+- **Decision:**
+  1. **Scope now:** build the meaning-preserving entry point (`entry: compile`). The `.pptx` redesign waits for real demand and stays in `BACKLOG.md`.
+  2. **Input:** a finished analysis in a format the pipeline already reads (`MD`, `TXT`, `DOCX`, `PDF`). `PRIN-AI-005` becomes `accepted` with this step (`D-123`); the skills state that an approved `.pptx` is not supported yet.
+  3. **Level:** every `PRIN-AI-005` check is a warning; a check may become an error once the benchmarks show no false positives. Comparing meaning unit by unit stays with `deck-reviewer` at G4.
+  4. **Sample:** one new small Vietnamese benchmark on fictional data (about five or six slides) whose source holds a conditional answer, an alternative, a hedge and one self-contradiction. English is covered by regression tests.
+- **Boundary:** the card text is unchanged; no new renderer.
+
+### D-132 — Compile Hedges: Soft Claims and Approximations (2026-12-15)
+- **Status:** Accepted
+- **Context & Trade-off:** Run 4 (`50_evals/reports/2026-12-15_v0.2-item3-run4-compile-evaluation.md`) found that the `PRIN-AI-005` hedge check never fired on a real poster: `has_hedge` used only the `PRIN-VIS-006` list, which misses "appear", "around", "≈" and similar. Widening `HEDGE_RE` would change the title checks, so the new words stay apart. The owner approved the follow-up in chat ("Làm cả hai").
+- **Decision:** `hedge_kinds()` reads two kinds of uncertainty: a soft claim (the `PRIN-VIS-006` words plus "appear", "seem", "likely", "suggest", "somewhat"; VI "có vẻ", "dường như", "có lẽ", "nhiều khả năng") and an approximation ("about", "around", "nearly" before a number, "approximately", "≈"; VI "xấp xỉ", "gần" before a number). "More likely to" and the same words in a plain meaning do not count. At G2 only a soft claim in the answer needs a hedged title; at G4 a soft claim needs soft-claim wording on the slide, and an approximation alone needs some uncertainty wording. Still warnings (`D-131`).
+- **Fields:** the compile fields of `D-131` are named `entry`, `decision_units[]` (`id`, `kind`, `text`, `source_location`, `critical`) in the brief and `unit_map[]`, `corrections[]` in the storyline, as the contracts describe.
+- **Boundary:** `HEDGE_RE` and the card texts are unchanged.
+
+### D-133 — Run 5 Fixes: Rounded Sources, Non-Significance, the Source's Voice, Stamp Needs Approval (2026-12-16)
+- **Status:** Accepted
+- **Context & Trade-off:** Run 5 (`50_evals/reports/2026-12-16_v0.2-item3-run5-owner-compile-evaluation.md`) had three `PRIN-AI-005` false positives from two causes, titles that put the owner's conclusions in reported speech, and a G2 stamp written onto a draft. The owner approved the fixes in chat ("Commit và sửa tiếp").
+- **Decision:**
+  1. A unit number the source rounds (38) matches a slide value that rounds to it at the source's precision (38.3); a value outside it (38.7) does not.
+  2. On the slide side of the G4 hedge check, "not (statistically) significant", "n.s." and "không có ý nghĩa thống kê" count as uncertainty wording.
+  3. Skills: a compile states the source's conclusions in the deck's own voice; reported speech ("The study identifies …") only when the owner asks, for example for someone else's work. G1 asks whose work it is; the reviewer checks the voice.
+  4. `stamp` (deckctl and validate_spec) refuses an artifact whose status field for the gate (`status`, `checkpoint_g2_status`, `checkpoint_g3_status`) is not `approved`.
+- **Boundary:** `PRIN-AI-005` checks stay warnings; the stamp refusal is a command error, not a validator check.
+
+### D-134 — Compile Decks Rebuild the Source's Own Figures First (2026-12-16)
+- **Status:** Accepted
+- **Context & Trade-off:** Run 5 (`50_evals/reports/2026-12-16_v0.2-item3-run5-owner-compile-evaluation.md` §5.7) turned the poster's figures into text boxes: six of nine slides were text, while run 4 had a chart for each finding. Nothing told `deck-visual-planner` that a finished analysis already chose its exhibits. The owner approved the recommended answers in chat ("Đồng ý").
+- **Decision:**
+  1. **Field at G1:** a decision unit may carry `source_figure`: the source's own label and form of the figure or table that shows it (e.g. "Figure 2: payment stress by income quintile, bars"). The context griller records it with the inventory; it is not machine-checked against the source.
+  2. **Planner rule at G3:** for a unit with `source_figure`, the first option is the same form rebuilt as a native, editable chart or table from the numbers behind it. A different form is allowed when the source's form breaks a card (log-odds where marginal effects exist, a pie for a precise comparison) and is named in the G3 table with its reason. When the numbers behind the figure are not in `inputs/`, ask the owner for them; never place a picture of the chart (`ANTI-VIS-002`), and never read values off the image.
+  3. **Opt-out on the slide:** `claim_evidence_contract.source_figure_dropped` gives the reason the owner saw at G3 for showing the unit without its figure.
+  4. **Check (warning):** with `entry: compile`, a mapped unit with `source_figure` whose slides carry no chart, table, diagram or image and no `source_figure_dropped` raises a `G3 [PRIN-AI-005]` warning. One rule per unit; no share or count threshold (`CONF-024`).
+- **Boundary:** the card texts are unchanged (`D-119`); a picture of the source's chart stays banned. The fallback "insert the original image when there is no data", offered in chat, was dropped because it conflicts with the accepted `ANTI-VIS-002`.
+
+### D-135 — Sandboxed Agents: Font Check, Browser Profiles and the LibreOffice Retry (2026-12-16)
+- **Status:** Accepted
+- **Context & Trade-off:** Run 5 (`50_evals/reports/2026-12-16_v0.2-item3-run5-owner-compile-evaluation.md` §5.5-5.6) ran in Codex's sandbox: PowerPoint automation was refused, the headless browser failed in its crash reporter, LibreOffice needed a retry, four `pai_html_qa_*` folders were left behind, and `doctor` called Aptos missing although PowerPoint embedded it. The owner approved the follow-up in chat ("làm tiếp §5.5–5.6").
+- **Decision:**
+  1. `doctor` looks for Aptos in the Windows font lists first, then the font folders; a folder that exists but cannot be read makes the check "not checked" (with the folders named), not "not found".
+  2. `html_qa` starts the browser without its crash reporter, keeps every profile of one QA run in one folder removed at the end, and sweeps its own folders older than ten minutes at the next run: a headless browser's late child can recreate a deleted profile.
+  3. A failed LibreOffice conversion is retried once with the console binary on Windows, a temporary folder inside the render folder and software drawing (`SAL_DISABLESKIA`, `SAL_DISABLEGL`).
+  4. `40_plugin/README.md` lists Codex on Windows with a sandboxed shell as partly tested, with these limits.
+- **Boundary:** the retry and the browser flags are not yet verified inside Codex's sandbox; PowerPoint automation there stays unavailable, and no `--no-sandbox` browser flag is used.
+
+### D-136 — Run 4 Follow-ups: Reveal Beats, Big-Number Tiles at G3, Negated Causes, Heatmap Key in HTML (2026-12-16)
+- **Status:** Accepted
+- **Context & Trade-off:** Run 4 (`50_evals/reports/2026-12-15_v0.2-item3-run4-compile-evaluation.md` §4.4) left four findings outside `PRIN-AI-005`. The owner asked for them in chat ("làm tiếp §4.4 của lần 4").
+- **Decision:**
+  1. **Reveal beats (PowerPoint):** in a reveal step, a series is left out only when neither it nor any of its points has a shown role; a kept series or point whose role is not yet shown is drawn in the context grey, so a point-level focal override waits for its beat, and a listed panel with no shown role is drawn grey instead of in its focal colour. `pptx_qa` warns when a reveal step looks the same as the step before it (`D-118`).
+  2. **Big-number tiles at G3:** `deck-visual-planner` plans a tile that never repeats a number the title states, so the builder-stage `D-059` / `D-064` warning cannot overturn an approved G3 plan. The validator check is unchanged.
+  3. **Negated causes:** a causal word directly negated ("associations, not causes", "does not drive", "rather than causes"; VI "không gây ra", "chứ không phải là nguyên nhân") is not causal wording for `PRIN-AI-003` / `D-040`; "not only … drives" still is.
+  4. **Heatmap key in HTML:** the scale leaves half the last tick label's width beside it, so the label is not clipped (as the PowerPoint key already did).
+- **Boundary:** the HTML reveal (experimental) still hides by role; card texts unchanged.
+
+### D-137 — Value Labels on Negative Bars in PowerPoint (2026-12-17)
+- **Status:** Accepted
+- **Context & Trade-off:** Run 6 (`50_evals/reports/2026-12-17_v0.2-item3-run6-owner-compile-evaluation.md` §3.1) delivered negative labels on top of their bars. PowerPoint mirrors a data label's manual offset on a bar with a negative value; LibreOffice does not, so one file cannot be right in both. The owner asked for the fix and a check in chat ("Làm cả ba việc").
+- **Decision:**
+  1. The `.pptx` is written for PowerPoint: the whisker offset of a negative clustered bar has the sign of a positive one.
+  2. LibreOffice QA images come from a temporary copy with those offsets turned round; hashes and manifests stay those of the delivered file.
+  3. `qa` with PowerPoint on Windows measures value labels and bars of clustered bar charts. `TB6` (error, part of the overlap flag) is an end label on its own bar or whisker; series PowerPoint cannot read are a warning.
+- **Boundary:** opened directly in LibreOffice Impress, those labels sit on the bar (stated in `40_plugin/README.md`). Stacked bars, lines and dot plots are not measured. Nothing is measured without PowerPoint.
+
+### D-138 — The Build Keeps the Plan Approved at G3 (2026-12-17)
+- **Status:** Accepted
+- **Context & Trade-off:** In run 6 five of seven slides changed title, chart or amount of data after the owner approved G3, and nothing compared the spec with the plan. Reading the table the owner saw avoids a second copy of the plan that could differ from it.
+- **Decision:**
+  1. The "Selected Option & Layout" cell names chart family and layout in backticks by their schema names, and the number of values shown as `values: N`. What it does not name is not checked.
+  2. **Check (warning):** once G3 is approved, a slide whose title, chart family or layout differs from its row, or which shows fewer values, is warned.
+  3. A change goes to the owner first; `claim_evidence_contract.plan_change` then records it with their words and clears the warning.
+- **Boundary:** warnings only. The validator cannot prove the owner said the recorded words. Card texts are unchanged (`D-119`).
+
+### D-139 — Category Labels Are Checked Before the Build (2026-12-18)
+- **Status:** Accepted
+- **Context & Trade-off:** In run 6 the first build stopped with a `ValueError` in `fit_category_labels` after `validate` had passed. A separate estimate in the validator could disagree with the renderer, so `validate` draws the chart slides in memory instead (under a second on the benchmark decks). The owner chose this point of the run 6 report (§7).
+- **Decision:**
+  1. `validate` uses the renderer's own label fit, for the full slide and every reveal step. Labels that would stop the build are an error; labels the build would hide are a warning (periods such as years stay exempt). One finding per panel.
+  2. The renderer's error names the slide and the panel.
+  3. If the charts of a spec without schema errors cannot be drawn, `validate` warns that the labels were not checked.
+- **Boundary:** charts with horizontal category labels under the axis in the PowerPoint renderer only. Table heights are still reported by the build, and labels are not split at hyphens.
+
+### D-140 — "Crosses Zero" and "Null" Count as Uncertainty on the Slide (2026-12-18)
+- **Status:** Accepted
+- **Context & Trade-off:** In run 6 a slide that said its estimate "crosses zero" still got the `PRIN-AI-005` warning about a lost hedge (friction log F-08, report §2 and §7). The owner approved the follow-up in chat ("Commit rồi làm tiếp bước sau đó").
+- **Decision:**
+  1. On the slide side of the G4 hedge check, an interval or estimate that crosses, includes, contains, spans, overlaps or straddles zero, "is null" and "null result/finding/effect/estimate" count as uncertainty wording, beside the words of `D-133`. Vietnamese: "khoảng tin cậy (KTC) chứa / cắt / đi qua 0".
+  2. The opposite does not count: "does not cross zero", "no interval includes zero", "excludes zero", "not null"; nor do a chart axis that includes zero, "null hypothesis" and "null and void".
+- **Boundary:** still a warning, read per slide and not per claim. A bare noun ("the renter null", "3 minor nulls") does not count, because it can name results left off the slide. The source side, `HEDGE_RE` and the card texts are unchanged.
+
+### D-141 — Significance from P-Values and Intervals, Not Only Stars (2026-12-19)
+- **Status:** Accepted
+- **Context & Trade-off:** The `D-040` ledger check read only significance stars. On run 6 the source tables hold `p_value` and `ci95_low`/`ci95_high` columns, so all 28 entries came back "not machine-checked" (friction log F-03, report §7). An interval is weaker evidence than a p-value: the interval of any share excludes zero. The owner approved the follow-up in chat ("Duyệt và làm bước tiếp theo").
+- **Decision:**
+  1. In a table without stars, the ledger check reads the p-value in the cited row, at the 5% level of `D-046`. An entry that contradicts it is an error; "significant" at 0.05 <= p < 0.10 is a warning.
+  2. Without a p-value it reads the interval. An interval that includes zero refutes "significant" (error). One that excludes zero proves nothing by itself: a warning asks for the test of the difference, or for `not_tested` when the entry is a level.
+  3. `not_tested` entries are no longer reported as unchecked: they claim no test.
+  4. The focal-estimate rule of `D-119` reads the same row for model estimates, so p >= 0.05 counts as not significant there too.
+- **Boundary:** the header must be the first row and hold one p-value column or one pair of bounds; tables with several models side by side stay "not machine-checked". A bare `p` counts only beside an estimate or a test statistic, and a 99% interval is not used. Ratios are read by p-value only.
+
+### D-142 — Cards Follow Their Panels, and Estimates Left Out Are Counted (2026-12-19)
+- **Status:** Accepted
+- **Context & Trade-off:** The last two open points of the run 6 report (§7). (a) Slide 3 showed the renter sentence under the Mortgagor panel. The report read this as the agent's mistake; the spec was right (each annotation named its own panel), but the renderers laid the cards out in spec order, not panel order. So the fix is in the renderers, and no check that guesses from wording is added. (b) Slide 6 said "3 minor nulls" were left out; the source table has seven more contrasts, five of them significant. The owner approved the work in chat ("Duyệt, commit D-141 và làm bước tiếp theo").
+- **Decision:**
+  1. On slides with panels side by side or in a grid, annotations are drawn in the reading order of their panels, in PowerPoint, HTML and the previews. Numbered marks, and slides where a note names no panel, keep the spec's order.
+  2. **Check (warning):** when a slide shows at least half the estimates of a source table with p-values, the ones no slide of the deck shows are counted, and any significant one is warned by name.
+  3. `claim_evidence_contract.estimates_left_out` (`count`, `significant`, `reason`) records the omission and clears the warning; the validator recounts both numbers.
+- **Boundary:** "at least half" is provisional: it separates run 6 slide 6 (11 of 18) from selections of 1 to 7 of 18 to 27 predictors in runs 2 and 3. Tables that mark significance by stars, or hold only intervals, are not counted. The number stated in the slide's own text stays with the reviewer.
+
+### D-143 — The Build Adds Nothing of Its Own, and Warnings Are Right or Absent (2026-12-19)
+- **Status:** Accepted
+- **Context & Trade-off:** Run 7 at G4 (`50_evals/reports/2026-12-19_v0.2-item3-run7-observations.md` §7). Nine of the ten warnings left on the corrected deck were false, while the faults that mattered raised none: a "PRIMARY ACTION REQUESTED TODAY" heading only in the HTML, a value axis stretched from -30..45 to -120..60 by long labels, an added card and a dropped strip. The owner ruled that such leftovers are fixed in the plugin, not by the test agent, and approved fixes 1 and 2 of §7 ("Sửa plugin ngay").
+- **Decision:**
+  1. **Statement slides** use one grid in PowerPoint, HTML and previews (`statement_columns`). No callout text: no main card, no heading, and the steps fill the width. A callout with exactly two steps and no side image fills the width with two equal columns; this changes `D-064` point 1 for that case only.
+  2. **Axes:** the build lists every value axis drawn with another range than the spec's (`[AXIS]` lines). When end labels stretch an axis to more than 1.5 times its planned span, or do not fit a fixed axis, `validate` and the build warn.
+  3. **`D-138`:** plotted values are counted (the check read a field that does not exist, so every chart had 0). The plan may state `cards: N`; a different number of text cards is warned, and a `plan_change` clears it only when it mentions the card, callout or strip.
+  4. **`D-142`:** a slide that records `estimates_left_out` is recounted whatever share of the table it shows.
+  5. **`D-043`:** a share written with decimals is accepted when it is in a CSV table the slide cites. **`D-040`:** "pp" names the unit of a percentage-point axis. **`PRIN-AI-005`:** "in their 30s–40s" is an age group, not a number; a number the source rounds ("around 50–70%") is kept by a more precise one on the slide. **`G4.6`:** titles on key and spotlight slides take that slide's own accent, so the spec's colour is not measured against the light background.
+- **Boundary:** `cards: N` is checked only where the plan states it. A source number that is not rounded must still be shown as it is. The HTML axis can differ from the PowerPoint axis; both are listed. The 1.5 limit is provisional (run 7: 1.8; the corrected deck and all benchmarks: at most 1.5).
+
+### D-144 — G3 Approves Only Exhibits That Were Drawn and Fit (2026-12-19)
+- **Status:** Accepted
+- **Context & Trade-off:** In run 7 the owner approved a G3 table that could not be drawn on four slides (O-14), and its first version left out five significant estimates (O-10), the fault of run 6 again. Words alone cannot show room. A draft costs the agent one more file at G3, but the builder starts from that file, so the work is moved, not added. The owner approved fix 3 of §7 of the run 7 report ("làm tiếp việc 3").
+- **Decision:**
+  1. **The draft:** `deck-visual-planner` writes the selected chart or table of every planned slide to `artifacts/g3_draft.yaml`, with the fields of `slide_spec.yaml` and real data. It is a separate file, so `D-040` (no partial `slide_spec.yaml`) stands.
+  2. **`deckctl.py draft`** checks it with the builder's own rules and draws it with the builder's own renderer into `renders/g3_draft/`. Errors: labels without room, value labels of several series over each other, a stretched axis, a headline over its limit, a table past its space, a number that does not match its source, significant estimates left out without a record (`D-142`), and any difference from the G3 table in chart, layout, `values: N` or `cards: N`. Other findings are warnings that the owner sees with the images.
+  3. **`stamp --gate G3`** refuses a plan while an exhibit is undrawn, changed since its images, or has an error. A plan that names no chart or table needs no draft.
+  4. **`validate`** now reports a table past its space and overlapping value labels before the build (open since `D-139`).
+  5. **After G3,** the builder starts from the draft. A replacement is drawn there first, and the owner sees the old and the new image.
+- **Boundary:** Only charts and tables are drafted, not diagrams, pictures or text slides. The gate reads chart names in backticks; a plan that names its charts only in prose is not stopped. Without PowerPoint or LibreOffice the checks still run and the owner opens `draft.pptx`. The stamp cannot prove that the owner looked at the images. A horizontal dot-and-whisker form is not built: horizontal bars with intervals do that job today.
+
+### D-145 — One List of What the Source Says, One Comparison of the Final Words (2026-12-19)
+- **Status:** Accepted
+- **Context & Trade-off:** In run 7 the owner was asked to confirm units without seeing that a recommendation was missing (O-2), approved a claim its own table contradicts (O-6), and words moved between G1 and G4 ("must", "voters", "Half of", a moved "gradually", a label that a correction had removed). The skills already asked for this in words. A list costs the owner some reading at G1; a missing statement costs a round at G4. The owner approved fix 4 of §7 of the run 7 report ("làm tiếp việc 4").
+- **Decision (`entry: compile` only, except point 5):**
+  1. **`deckctl.py trace`** writes `artifacts/source_trace.md`: every statement of the cited `.md` and `.txt` files and where it goes (G1), every critical claim that compares beside its table rows and their significance (G2), and every sentence of the slides and notes beside its nearest source statement, with the words the source lacks (G4).
+  2. **G1:** a statement is in a unit or in the new `source_left_out[]` with a reason. `stamp --gate G1` refuses the brief while one is open.
+  3. **G2:** the new `claim_checks[]` quotes each comparing claim, cites its rows and gives a verdict. `stamp --gate G2` refuses the storyline while one is unchecked, is called supported on rows that are not significant, or is weak or contradicted without a correction or the owner's words.
+  4. **Warnings on words:** stronger than the source ("must", "outweigh", "phải"), other people than the source's ("voters"), a dropped "around", an adverb beside other words than in the source, words a correction removed, a `%` that stands only in `source_figure`.
+  5. **All decks:** words of the making ("CSV", "logged correction", `inputs/…`) on slides or in notes are warned; a source line may name its table file. "Produces" and "creates" join the causal verbs for non-causal designs.
+  6. **Skills:** the steps replace separate reminders; the seven skills together stay the size they were.
+- **Boundary:** The word rules need source and slides in the same language; else the table is read by eye. A new fact in plain words ("household debt" on slide 1 of run 7) is listed in the table but not warned. Only `.md` and `.txt` sources are listed, and comparisons are tested only when `inputs/` holds `.csv` tables. The stamp proves that each statement has a place, not that the reason is good or that the owner read the list. O-8, O-9, O-20, O-22, O-23 and O-26 are skill rules without a check.
+
+### D-146 — Recording the Review Does Not Make a Deck Stale (2026-12-19)
+- **Status:** Accepted
+- **Context & Trade-off:** A compiled deck carried a digest of the whole spec, and the review results and the owner's G4 decision are written into the spec after the build. `qa` therefore refused the accepted run 7 deck, although a rebuild gave identical slide, chart and notes XML (26 of 26 parts). The owner approved the fix.
+- **Decision:**
+  1. **`spec_digest.deck_digest`** goes into every compiled deck and render manifest. It leaves out only `g4_review_audit` and `rendered_png_qa`. The `finish` blocks count, because they change the slides, so `content_digest` is not reused.
+  2. **`deck_matches_spec`** is the one comparison, in `deckctl.py qa` and the eval suite. It also accepts the digest of the whole spec, which decks built before this decision carry; the benchmarks need no rebuild.
+  3. **`deck-reviewer`** rebuilds only when the slides changed after the last build.
+- **Boundary:** A deck built before this decision whose review was recorded later, such as the run 7 deck, still counts as stale until it is rebuilt once. `qa` does not check the digest of the HTML deck.
+
+### D-147 — Finalize the Plugin as `v0.2.0`; Run 8 Is Cancelled (2026-12-20)
+- **Status:** Accepted
+- **Context & Trade-off:** The owner asked to settle and finalize the plugin and skills, and will not continue the agent test runs on Antigravity. Finalizing now means that `D-144` (draft before G3) and `D-145` (source trace) ship tested by code and on copies of a real deck, but not by an agent in a real run.
+- **Decision:**
+  1. **Run 8 is cancelled.** Its kit stays outside the repository, unused.
+  2. **The plugin version is `0.2.0`:** everything since `v0.1.0` (`D-120` to `D-146`).
+  3. **The READMEs say plainly** which parts no agent has used in a real run.
+  4. **No further work is planned.** Open backlog items are ideas, taken up only when a user or the owner asks.
+- **Boundary:** This decision does not authorize a push, tag or release; each needs the owner's permission.

@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-02T22:05:00Z",
+  "timestamp": "2026-12-19T17:02:08Z",
   "overall_passed": true,
   "allowed_failures": [],
   "mean_score": 100.0,
@@ -8,43 +8,43 @@
     "kind": "static_lint",
     "note": "Static lint only. No skill was executed on Antigravity, Claude Code, or Codex by this suite.",
     "skills_checked": 7,
-    "accepted_kb_cards_count": 87,
-    "bound_kb_cards_count": 87,
+    "accepted_kb_cards_count": 93,
+    "bound_kb_cards_count": 93,
     "skill_reports": [
       {
         "skill": "deck-orchestrator",
         "valid": true,
-        "bound_card_count": 12,
+        "bound_card_count": 14,
         "errors": []
       },
       {
         "skill": "deck-context-griller",
         "valid": true,
-        "bound_card_count": 21,
+        "bound_card_count": 22,
         "errors": []
       },
       {
         "skill": "deck-storyline-builder",
         "valid": true,
-        "bound_card_count": 23,
+        "bound_card_count": 27,
         "errors": []
       },
       {
         "skill": "deck-visual-planner",
         "valid": true,
-        "bound_card_count": 43,
+        "bound_card_count": 48,
         "errors": []
       },
       {
         "skill": "deck-builder",
         "valid": true,
-        "bound_card_count": 45,
+        "bound_card_count": 52,
         "errors": []
       },
       {
         "skill": "deck-reviewer",
         "valid": true,
-        "bound_card_count": 47,
+        "bound_card_count": 53,
         "errors": []
       },
       {
@@ -554,7 +554,7 @@
       "total_score": 100.0,
       "max_score": 100.0,
       "passed": true,
-      "machine_checks": 1342,
+      "machine_checks": 1433,
       "self_attested_flags": [
         "context_brief: brand_profile.palette.colorblind_safe_verified",
         "context_brief: g1_gate_audit.G1_1_explanatory_mode",
@@ -582,7 +582,7 @@
         "storyline: narrative_architecture.evidence_before_indictment_verified"
       ],
       "pptx_stats": {
-        "slides_count": 15,
+        "slides_count": 16,
         "expected_chart_panels": 9,
         "native_editable_charts_verified": 9,
         "static_raster_images_count": 0,
@@ -627,7 +627,7 @@
       "total_score": 100.0,
       "max_score": 100.0,
       "passed": true,
-      "machine_checks": 539,
+      "machine_checks": 603,
       "self_attested_flags": [
         "context_brief: brand_profile.palette.colorblind_safe_verified",
         "context_brief: g1_gate_audit.G1_1_explanatory_mode",
@@ -655,7 +655,7 @@
         "storyline: narrative_architecture.evidence_before_indictment_verified"
       ],
       "pptx_stats": {
-        "slides_count": 8,
+        "slides_count": 9,
         "expected_chart_panels": 9,
         "native_editable_charts_verified": 9,
         "static_raster_images_count": 0,
@@ -700,7 +700,7 @@
       "total_score": 100.0,
       "max_score": 100.0,
       "passed": true,
-      "machine_checks": 675,
+      "machine_checks": 736,
       "self_attested_flags": [
         "context_brief: brand_profile.palette.colorblind_safe_verified",
         "context_brief: g1_gate_audit.G1_1_explanatory_mode",
@@ -728,7 +728,7 @@
         "storyline: narrative_architecture.evidence_before_indictment_verified"
       ],
       "pptx_stats": {
-        "slides_count": 6,
+        "slides_count": 7,
         "expected_chart_panels": 9,
         "native_editable_charts_verified": 9,
         "static_raster_images_count": 0,
@@ -773,7 +773,7 @@
       "total_score": 100.0,
       "max_score": 100.0,
       "passed": true,
-      "machine_checks": 465,
+      "machine_checks": 524,
       "self_attested_flags": [
         "context_brief: brand_profile.palette.colorblind_safe_verified",
         "context_brief: g1_gate_audit.G1_1_explanatory_mode",
@@ -801,7 +801,7 @@
         "storyline: narrative_architecture.evidence_before_indictment_verified"
       ],
       "pptx_stats": {
-        "slides_count": 6,
+        "slides_count": 7,
         "expected_chart_panels": 5,
         "native_editable_charts_verified": 5,
         "static_raster_images_count": 0,
@@ -846,7 +846,7 @@
       "total_score": 100.0,
       "max_score": 100.0,
       "passed": true,
-      "machine_checks": 364,
+      "machine_checks": 396,
       "self_attested_flags": [
         "context_brief: brand_profile.palette.colorblind_safe_verified",
         "context_brief: g1_gate_audit.G1_1_explanatory_mode",
@@ -862,6 +862,78 @@
         "slide_spec: slides[].claim_evidence_contract.strict_claim_match_verified",
         "slide_spec: slides[].layout_spec.grid_alignment_verified",
         "slide_spec: slides[].progressive_reveal.standalone_self_sufficient_verified",
+        "slide_spec: slides[].word_jobs.no_triple_headline_repetition_verified",
+        "slide_spec: slides[].word_jobs.takeaway_title.active_verb_verified",
+        "slide_spec: slides[].word_jobs.takeaway_title.sentence_case_verified",
+        "storyline: g2_gate_audit.G2_1_analyst_process_pruning",
+        "storyline: g2_gate_audit.G2_2_complete_narrative_arc",
+        "storyline: g2_gate_audit.G2_3_evidence_before_indictment",
+        "storyline: g2_gate_audit.G2_4_horizontal_logic_verified",
+        "storyline: g2_gate_audit.G2_5_actionable_insight_over_narration",
+        "storyline: g2_gate_audit.G2_6_two_pass_compression_and_lang",
+        "storyline: narrative_architecture.evidence_before_indictment_verified"
+      ],
+      "pptx_stats": {
+        "slides_count": 7,
+        "expected_chart_panels": 4,
+        "native_editable_charts_verified": 4,
+        "static_raster_images_count": 0,
+        "spec_digest_fresh": true
+      },
+      "png_stats": {
+        "verified_1920x1080_pngs": 5,
+        "expected_pngs": 5,
+        "render_source": "pptx_libreoffice"
+      },
+      "issues": []
+    },
+    {
+      "run_id": "bench_vi_xe_dien_compile",
+      "deck_id": "bench_vi_xe_dien_compile",
+      "language": "vi",
+      "language_rule_card": "LANG-VI",
+      "delivery_mode": "standalone",
+      "slides_count": 5,
+      "pillars": {
+        "P1_G1_Context_Brief": {
+          "score": 15.0,
+          "max": 15.0
+        },
+        "P2_G2_G3_Storyline_Visual_Plan": {
+          "score": 20.0,
+          "max": 20.0
+        },
+        "P3_G4_Slide_Spec_Audit": {
+          "score": 25.0,
+          "max": 25.0
+        },
+        "P4_Native_PPTX_and_HTML": {
+          "score": 25.0,
+          "max": 25.0
+        },
+        "P5_QA_Render_Provenance": {
+          "score": 15.0,
+          "max": 15.0
+        }
+      },
+      "total_score": 100.0,
+      "max_score": 100.0,
+      "passed": true,
+      "machine_checks": 402,
+      "self_attested_flags": [
+        "context_brief: brand_profile.palette.colorblind_safe_verified",
+        "context_brief: g1_gate_audit.G1_1_explanatory_mode",
+        "context_brief: g1_gate_audit.G1_2_stakeholder_decomposition",
+        "context_brief: g1_gate_audit.G1_3_unbundled_primary_action",
+        "context_brief: g1_gate_audit.G1_4_dual_sided_stakes",
+        "context_brief: g1_gate_audit.G1_5_single_sentence_big_idea",
+        "context_brief: g1_gate_audit.G1_6_delivery_and_language_meta",
+        "context_brief: strategic_stakes.zero_generic_buzzwords_verified",
+        "slide_spec: slides[].claim_evidence_contract.numeric_source_traceability_verified",
+        "slide_spec: slides[].claim_evidence_contract.rendered_png_qa.compound_word_linebreak_safe",
+        "slide_spec: slides[].claim_evidence_contract.rendered_png_qa.zero_text_overlap_or_clipping",
+        "slide_spec: slides[].claim_evidence_contract.strict_claim_match_verified",
+        "slide_spec: slides[].layout_spec.grid_alignment_verified",
         "slide_spec: slides[].word_jobs.no_triple_headline_repetition_verified",
         "slide_spec: slides[].word_jobs.takeaway_title.active_verb_verified",
         "slide_spec: slides[].word_jobs.takeaway_title.sentence_case_verified",
@@ -919,7 +991,7 @@
       "total_score": 100.0,
       "max_score": 100.0,
       "passed": true,
-      "machine_checks": 1596,
+      "machine_checks": 1703,
       "self_attested_flags": [
         "context_brief: brand_profile.palette.colorblind_safe_verified",
         "context_brief: g1_gate_audit.G1_1_explanatory_mode",
@@ -946,7 +1018,7 @@
         "storyline: narrative_architecture.evidence_before_indictment_verified"
       ],
       "pptx_stats": {
-        "slides_count": 18,
+        "slides_count": 19,
         "expected_chart_panels": 9,
         "native_editable_charts_verified": 9,
         "static_raster_images_count": 0,

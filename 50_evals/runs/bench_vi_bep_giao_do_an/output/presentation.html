@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="slide-spec-sha256" content="d63ac23e7b6357ab8296afd96d755c6ac501c98f09f2e8e3ee1566a9d01acb21" />
+  <meta name="slide-spec-sha256" content="58f18832a1c96d4efbd5280856ba3d90535eb5767808fb1a46370a22ca1d0352" />
   <title>bench_vi_bep_giao_do_an</title>
   <script>
       // D-048 X1: page errors are kept for the `#qa` report (html_qa.py)
@@ -114,6 +114,20 @@
     .diagram-zone { min-height: 0; overflow: hidden; }
     .diagram-svg { width: 100%; height: 100%; display: block; }
     .layout-data_table { grid-template-rows: 1fr auto; }
+    .image-panel { display: flex; flex-direction: column; min-height: 0; }
+    .image-zone { flex: 1 1 auto; min-height: 0; display: flex; align-items: flex-start; justify-content: flex-start; }
+    .image-grid { column-gap: 22pt; }
+    .image-caption { margin-top: 6px; font-size: calc(var(--pt) * 16); line-height: 1.25; color: var(--text-muted); }
+    .quote-grid { column-gap: 22pt; align-items: start; }
+    .quote-panel { display: flex; flex-direction: column; min-height: 0; }
+    .quote-group { font-size: calc(var(--pt) * 16); font-weight: 700; line-height: 1.25; color: var(--text-primary); }
+    .quote-group.focal { color: #BB5202; }
+    .quote-rule { margin: 6px 0 12px; border-top: 0.75pt solid #C9CED6; }
+    .quote-rule.focal { border-top: 1.5pt solid #D95F02; }
+    .quote-text { margin: 0; font-family: "Arial", Arial, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: calc(var(--pt) * 20); line-height: 1.3; color: var(--text-primary); }
+    .quote-speaker { margin-top: 8px; font-size: calc(var(--pt) * 12); line-height: 1.3; color: var(--text-muted); }
+    .image-caption.focal { font-weight: 700; color: #BB5202; }
+    .evidence-image { max-width: 100%; max-height: 100%; object-fit: contain; border: 0.75pt solid #C9CED6; }
     .layout-data_table .side-zone { flex-direction: row; }
     .layout-data_table .side-zone > div { flex: 1 1 0; min-width: 0; }
     .table-zone { min-height: 0; overflow: hidden; }
@@ -255,6 +269,25 @@
     }
     .ann-card {
       background: var(--panel-bg);  /* fill only, no outline (ANTI-DSN-002) */
+    }
+    .ann-card.numbered {  /* PAT-VIS-017: the item's number, as on the chart */
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+    }
+    .mark-badge {
+      flex: 0 0 auto;
+      width: calc(var(--pt) * 21);
+      height: calc(var(--pt) * 21);
+      margin-top: 0.1em;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #FFFFFF;
+      font-weight: 700;
+      font-size: calc(var(--pt) * 12);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
     .ann-anchor {
       font-weight: 700;
@@ -667,6 +700,19 @@
               <footer class="slide-footer">
                 <span class="source-footnote">Nguồn: Kế hoạch ca bếp quý 4 của Lá Chanh.</span>
                 <span class="slide-counter">5</span>
+              </footer>
+            </section>
+            
+            <section class="slide " id="slide_06" data-slide-index="5" data-counter="Phụ lục 1" data-reveal='{&quot;enabled&quot;: false, &quot;reveal_steps&quot;: []}'>
+              <header class="slide-header">
+                <h1 class="takeaway-title"><span class="color-tie" style="color:#D95F02;font-weight:inherit;">Hai chỉ số</span> cho biết khi nào phải chỉnh lại lịch ca.</h1>
+                <div class="descriptive-chart-title"></div>
+              </header>
+              <div class="slide-body layout-data_table"><div class="table-zone"><table class="data-table" style="--table-focal: #BB5202"><caption>Theo dõi lịch ca mới</caption><thead><tr><th scope="col">Chỉ số</th><th scope="col">Can thiệp khi</th><th scope="col">Thời điểm</th><th scope="col">Cách xử lý</th></tr></thead><tbody><tr><th scope="row">Tỷ lệ giao trễ giờ đỉnh</th><td>Vẫn trên 10,6%</td><td>Sau hai tuần</td><td>Quay lại lịch ăn ca cũ và xem lại năng lực bếp</td></tr><tr><th scope="row">Số đơn mỗi 15 phút lúc 18:00</th><td>Vượt 56 đơn</td><td>Hằng tuần trong mùa cao điểm</td><td>Thêm một đầu bếp cho ca tối</td></tr></tbody></table></div><div class="side-zone"><div class="ann-card"><div class="ann-body">Lúc 14:00 năng lực còn 24 đơn/15 phút, vẫn đủ cho 22 đơn nhận vào.</div></div></div></div>
+              
+              <footer class="slide-footer">
+                <span class="source-footnote">Nguồn: Số đơn và mô phỏng lịch ca đề xuất của Lá Chanh, quý 3 năm 2025.</span>
+                <span class="slide-counter">Phụ lục 1</span>
               </footer>
             </section>
             

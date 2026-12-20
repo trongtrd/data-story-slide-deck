@@ -9,6 +9,7 @@ after wrapping (`TextFrame2.TextRange.BoundLeft/Top/Width/Height`) and the text 
 - TB3 off slide: ink outside the slide (error)
 - TB4 wider than the frame: ink wider than its frame by more than 6 pt (warning; insets add 2-4 pt)
 - TB5 title lines: a takeaway title on more than two lines (error), or on two lines in an English deck (warning)
+- TB6 value label on its mark: an outside-end label of a clustered bar that sits on the bar or its whisker (error, D-137)
 
 It also lists every line break of a Vietnamese deck as "last syllable | first syllable" so the reviewer can check
 compound words (`LANG-VI`) from a short list. Estimating text size from the .pptx alone gave only false findings on
@@ -73,6 +74,25 @@ def _slide(frame: Dict[str, Any]) -> str:
     return f"slide {frame.get('slide_number')}"
 
 
+def label_on_mark(item: Dict[str, Any]) -> bool:
+    """TB6: the middle of the label box is not clear of the bar end and its whisker cap. PowerPoint reports the box with
+    its padding, so only the middle part counts as ink (0.3 of the width, 0.25 of the height, each way)."""
+    left, top, width, height = item["label"]
+    bl, bt, bw, bh = item["bar"]
+    up = float(item["value"]) >= 0
+    length = bw if item.get("horizontal") else bh
+    if not float(item["value"]) or length <= 0:
+        return False
+    reach = float(item.get("whisker") or 0.0) * length / abs(float(item["value"]))
+    if item.get("horizontal"):
+        gap = (left + width / 2) - (bl + bw + reach) if up else (bl - reach) - (left + width / 2)
+        ink = 0.3 * width
+    else:
+        gap = (bt - reach) - (top + height / 2) if up else (top + height / 2) - (bt + bh + reach)
+        ink = 0.25 * height
+    return gap < ink - CLIP_TOL_PT
+
+
 def findings(bounds: Dict[str, Any], deck_language: str = "en") -> Dict[str, List[Any]]:
     """Errors and warnings as (slide_number, message) pairs, plus the Vietnamese line-break list."""
     errors: List[Tuple[Any, str]] = []
@@ -110,6 +130,14 @@ def findings(bounds: Dict[str, Any], deck_language: str = "en") -> Dict[str, Lis
                 left_words, right_words = cur.split(), nxt.split()
                 if left_words and right_words:
                     breaks.append((n, left_words[-1], right_words[0]))
+    for item in bounds.get("chart_labels") or []:
+        if label_on_mark(item):
+            n = item.get("slide_number")
+            errors.append((n, f"slide {n} value label \"{item.get('text')}\" [TB6 / G4.10 / D-137]: the label sits on its bar "
+                              "or whisker in PowerPoint. Widen the value axis, drop the end labels or use a dot_whisker_chart."))
+    if bounds.get("charts_not_measured"):
+        warnings.append((0, f"[TB6 / D-137] PowerPoint could not read the value labels of {bounds['charts_not_measured']} "
+                            "bar chart series; check them in the render."))
     by_slide: Dict[Any, List[Dict[str, Any]]] = {}
     for f in frames:
         by_slide.setdefault(f.get("slide_number"), []).append(f)
@@ -126,9 +154,9 @@ def findings(bounds: Dict[str, Any], deck_language: str = "en") -> Dict[str, Lis
 
 
 def clean_slides(bounds: Dict[str, Any], deck_language: str = "en") -> Dict[Any, bool]:
-    """Per slide number: True when TB1-TB3 found nothing (the machine value of `zero_text_overlap_or_clipping`)."""
-    result = {f.get("slide_number"): True for f in bounds.get("frames") or []}
+    """Per slide number: True when TB1-TB3 and TB6 found nothing (the machine value of `zero_text_overlap_or_clipping`)."""
+    result = {f.get("slide_number"): True for f in (bounds.get("frames") or []) + (bounds.get("chart_labels") or [])}
     for n, msg in findings(bounds, deck_language)["errors"]:
-        if any(tag in msg for tag in ("[TB1", "[TB2", "[TB3")):
+        if any(tag in msg for tag in ("[TB1", "[TB2", "[TB3", "[TB6")):
             result[n] = False
     return result

@@ -21,7 +21,7 @@ slide_spec_ref: "artifacts/slide_spec.yaml"
 | **Amara Diallo (Regional Operations Director)** | Can we even hire that many people? | Slide 3 shows 22 of the 30-person gap is baristas; other roles are within six of plan, so recruiting can focus on one role. | 3 |
 
 ## Finish (design layer only)
-- Content digest: unchanged (`4b9a225cbc71`)
+- Content digest: `3f7af796479f`, recorded again on 2026-12-11 after the content change of `D-130` (`audit_refs` on slides 4 and 8, new slide 18); the finish choices below are unchanged
 - Design checks: 0 errors, 0 warnings
 | Slide | Scores before (order / grouping / rhythm / hierarchy / space / consistency) | Change | Why |
 |:-:|---|---|---|

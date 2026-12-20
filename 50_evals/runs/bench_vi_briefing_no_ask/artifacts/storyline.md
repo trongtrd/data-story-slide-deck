@@ -23,6 +23,9 @@ narrative_architecture:
   climax_design:
     slide_numbers:
     - 4
+    principal_finding: Gần một nửa hợp tác xã giữ nguyên kế hoạch sản xuất năm 2027.
+    applies_to: Hợp tác xã hội viên trả lời khảo sát năm 2026.
+    open_question: Khảo sát chưa cho biết sức ép về giá còn kéo dài bao lâu trong năm 2027.
     human_or_operational_peak: 52,4% hợp tác xã dưới 20 thành viên báo giảm doanh thu.
     financial_or_strategic_peak: Chỉ 18,3% dự định mở rộng sản xuất năm 2027.
   skeptic_objection_slides: []
@@ -53,12 +56,12 @@ g2_gate_audit:
 approvals:
   G2:
     approved_by: Benchmark fixture (simulated user approval)
-    approved_at: '2026-11-05T19:08:07Z'
-    content_sha256: 2a5182122ec45e9b178f6088bad6a035ca08531735a303b14c352207f15e1699
+    approved_at: '2026-12-11T13:59:17Z'
+    content_sha256: 87a96a48df960a5d07a8d61f6bbcf3ee1f0f4144f3cc70beaa1743625bb64584
   G3:
     approved_by: Benchmark fixture (simulated user approval)
-    approved_at: '2026-11-05T19:08:07Z'
-    content_sha256: c269020ee0f318491fc57f96a2d62c00728e30e4e763a1e629de0b4bf62a7d94
+    approved_at: '2026-12-11T13:59:17Z'
+    content_sha256: c41164e610c2b0160eaa5dffb7f1d7775f426dfe087beed0e36803f63fddbebd
 ---
 
 # Checkpoint G2 & G3 — Storyline, Horizontal Logic & Visual Plan (`EX-004` benchmark)

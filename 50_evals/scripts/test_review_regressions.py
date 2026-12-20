@@ -21,8 +21,10 @@ from pptx.enum.dml import MSO_FILL
 from pptx.oxml.ns import qn
 import chart_marks
 import deckctl
+import g3_draft
 import html_renderer
 import pptx_renderer
+import source_trace
 import validate_spec
 from spec_digest import file_sha256
 
@@ -533,6 +535,22 @@ class AntigravityRemediation(CoffeeWorkspace, unittest.TestCase):
         self.assertTrue(any("causal wording 'drive'" in w for w in warns))
         self.assertTrue(any('record `population`' in w for w in warns))
 
+    def test_p5_a_denied_cause_is_not_causal_wording(self):
+        """Run 4: 'associations, not causes' was flagged as causal wording at G2."""
+        for text, lang, want in (
+            ('The survey and logit models support associations, not causes', 'en', None),
+            ('Associations rather than causes', 'en', None),
+            ('Income does not drive stress', 'en', None),
+            ("Renting doesn't lead to stress once income is held", 'en', None),
+            ('Income drives stress', 'en', 'drives'),
+            ('Not only income drives stress', 'en', 'drives'),
+            ('Costs rose, not because of the price but due to volume', 'en', 'due to'),
+            ('Thu nhập không gây ra căng thẳng', 'vi', None),
+            ('Đây là liên hệ, chứ không phải là nguyên nhân', 'vi', None),
+            ('Thu nhập gây ra căng thẳng', 'vi', 'gây ra'),
+        ):
+            self.assertEqual(validate_spec.causal_wording(text, lang), want, text)
+
     def test_p6_evidence_ledger_checks_null_results_and_stars(self):
         self.stars_table()
         self.set_brief(study_design='observational_cross_section', analysed_population='Adults')
@@ -899,7 +917,7 @@ class ExplorableReviewRemediation(CoffeeWorkspace, unittest.TestCase):
         dom = '<script type="application/json" id="qa-report">' + json.dumps(qa) + '</script>'
         calls = []
 
-        def fake_run(browser, url, extra, width, height, timeout_s=90):
+        def fake_run(browser, url, extra, width, height, timeout_s=90, parent=None):
             calls.append((browser, extra[0]))
             if extra == ['--dump-dom']:
                 return '' if browser == str(broken) else dom
@@ -915,6 +933,165 @@ class ExplorableReviewRemediation(CoffeeWorkspace, unittest.TestCase):
             with patch.object(html_qa, 'BROWSER_CANDIDATES', [str(broken)]):
                 with self.assertRaisesRegex(RuntimeError, 'every browser returned an empty DOM'):
                     html_qa.html_qa(deck, self.work / 'qa2')
+
+class TitleClaimChecks(CoffeeWorkspace, unittest.TestCase):
+    """PAT-TTL-002: title numbers shown on the slide, accent, count words, unit wording and title shapes (EN)."""
+
+    def warns(self, spec):
+        return [w for w in validate_spec.validate_slide_spec_dict(spec, 't', self.work)['warnings'] if 'PAT-TTL-002' in w]
+
+    def title(self, spec, i, text, spans=None):
+        spec['slides'][i]['word_jobs']['takeaway_title']['text'] = text
+        spec['slides'][i]['word_jobs']['takeaway_title']['color_tie_spans'] = spans or []
+        return spec
+
+    def test_benchmark_titles_raise_nothing(self):
+        self.assertEqual(self.warns(self.spec()), [])
+
+    def test_title_number_in_inputs_but_not_on_the_slide(self):
+        spec = self.title(self.spec(), 1, 'Mint Chill and Hazelnut Cloud fell while 398 baristas stayed.')
+        hits = [w for w in self.warns(spec) if 'not on this slide' in w]
+        self.assertTrue(hits and '398' in hits[0] and hits[0].startswith('slide_02.takeaway_title'))
+        all_warns = validate_spec.validate_slide_spec_dict(spec, 't', self.work)['warnings']
+        self.assertFalse([w for w in all_warns if 'D-049' in w and 'slide_02.takeaway_title' in w])  # in inputs/, so D-049 is quiet
+
+    def test_accent_on_what_the_title_names(self):
+        spec = self.title(self.spec(), 1, 'Mint Chill and Hazelnut Cloud fell the most among seasonal drinks.',
+                          [{'substring': 'Mint Chill', 'color_hex': '#D95F02', 'linked_series_or_category': 'Espresso Tonic'}])
+        self.assertTrue(any("tied to 'Espresso Tonic'" in w and 'context tier' in w for w in self.warns(spec)))
+        spec = self.title(self.spec(), 1, 'Espresso Tonic and Mint Chill moved the most this year.')
+        self.assertTrue(any('the title names Espresso Tonic' in w for w in self.warns(spec)))
+        spec = self.title(self.spec(), 1, 'Mint Chill fell while Espresso Tonic grew the most this year.')
+        self.assertFalse([w for w in self.warns(spec) if 'the title names' in w])  # set against the focal item
+
+    def test_count_word_matches_the_chart(self):
+        spec = self.title(self.spec(), 1, 'Three seasonal drinks fell the most this year.')
+        self.assertTrue(any("'Three seasonal drinks' counts 3" in w for w in self.warns(spec)))
+        spec = self.title(self.spec(), 1, 'Two seasonal drinks fell the most this year.')
+        self.assertFalse([w for w in self.warns(spec) if 'counts' in w])
+        self.assertEqual(validate_spec.count_word_hits('Hiring in two waves is the longest step over three years.', 'en'), [('two waves', 2)])
+
+    def test_unit_wording_in_sentences(self):
+        spec = self.spec()
+        ann = spec['slides'][1]['word_jobs']['annotations'][0]
+        ann['color_tie_spans'] = []
+        for text, expect in (('Mint Chill fell 4pp more than Cocoa Crunch.', "'percentage points'"),
+                             ('Espresso Tonic grew 2.5x faster than Flat White.', "'N times'"),
+                             ('Mint Chill fell 4 points more than Cocoa Crunch.', 'after a percentage difference')):
+            ann['text'] = text
+            self.assertTrue(any(expect in w and 'annotations[0]' in w for w in self.warns(spec)), text)
+        ann['text'] = 'Mint Chill fell 4 percentage points more than Cocoa Crunch.'
+        self.assertFalse([w for w in self.warns(spec) if 'annotations[0]' in w])
+
+    def test_title_shapes_across_the_deck(self):
+        spec = self.spec()
+        for i, t in enumerate(('Seasonal drinks fell, so the menu needs a refresh.',
+                               'Two seasonal drinks fell the most, so replace them first.',
+                               'Stores run 22 baristas short, so waits will grow.')):
+            self.title(spec, i, t)
+        self.assertTrue(any("slide_03.takeaway_title" in w and "three titles in a row use the ', so' shape" in w for w in self.warns(spec)))
+        shapes = validate_spec.title_shape_warnings
+        plain = [(f's{i}', 'Sales rose in every region.') for i in range(6)]
+        self.assertEqual(shapes(plain[:5] + [('a', 'Sales: up'), ('b', 'Costs: down')] + plain[:1], 'en', 'G4.8'), [])
+        self.assertTrue(any('3 of 8 titles' in w for w in shapes(plain[:5] + [('a', 'A: b'), ('b', 'C: d'), ('c', 'E: f')], 'en', 'G4.8')))
+        self.assertFalse(shapes([('a', 'X, so y.'), ('b', 'Z, so w.')] + plain[:1] + [('c', 'Q, so r.')], 'en', 'G4.8'))
+
+
+class TitleClaimChecksVi(TitleClaimChecks):
+    """PAT-TTL-002 on the Vietnamese benchmark."""
+    RUN = ROOT / '50_evals/runs/bench_vi_bep_giao_do_an'
+
+    def test_title_number_in_inputs_but_not_on_the_slide(self):
+        spec = self.title(self.spec(), 1, 'Đơn hàng vượt năng lực bếp đúng giờ ăn ca, tốn 1320 triệu đồng.')
+        hits = [w for w in self.warns(spec) if 'not on this slide' in w]
+        self.assertTrue(hits and '1320' in hits[0])
+
+    def test_accent_on_what_the_title_names(self):
+        spec = self.title(self.spec(), 1, 'Năng lực bếp và đơn hàng cùng tăng đúng giờ ăn ca.')
+        self.assertTrue(any('the title names Năng lực bếp' in w for w in self.warns(spec)))
+        self.assertFalse(self.warns(self.spec()))  # "vượt" sets orders against capacity
+
+    def test_count_word_matches_the_chart(self):
+        spec = self.title(self.spec(), 2, 'Giao trễ dồn vào ba khung cao điểm và tốn 1,8 tỷ đồng mỗi quý.')
+        self.assertTrue(any("'ba khung' counts 3" in w for w in self.warns(spec)))
+        self.assertEqual(validate_spec.count_word_hits('Tỷ lệ giao trễ tăng chỉ sau hai quý.', 'vi'), [])
+
+    def test_unit_wording_in_sentences(self):
+        spec = self.title(self.spec(), 0, 'Tỷ lệ giao trễ tăng 6,5 điểm chỉ sau hai quý.')
+        self.assertTrue(any("'điểm phần trăm'" in w and 'slide_01.takeaway_title' in w for w in self.warns(spec)))
+        spec = self.title(self.spec(), 0, 'Tỷ lệ giao trễ tăng gấp 2,6x chỉ sau hai quý.')
+        self.assertTrue(any("'gấp N lần'" in w for w in self.warns(spec)))
+        spec = self.title(self.spec(), 0, 'Tỷ lệ giao trễ tăng 6,5 điểm phần trăm chỉ sau hai quý.')
+        self.assertFalse([w for w in self.warns(spec) if 'slide_01' in w])
+
+    def test_title_shapes_across_the_deck(self):
+        spec = self.spec()
+        for i, t in enumerate(('Giao trễ tăng nhanh nhưng bếp chưa đổi lịch.', 'Đơn hàng dồn vào giờ ăn ca nhưng bếp giảm người.',
+                               'Giao trễ dồn vào hai khung cao điểm nhưng tốn 1,8 tỷ đồng mỗi quý.')):
+            self.title(spec, i, t)
+        self.assertTrue(any("three titles in a row use the 'nhưng' shape" in w for w in self.warns(spec)))
+        self.assertIsNone(validate_spec.title_shape('Giao trễ trở nên phổ biến ở mọi khung giờ.', 'vi'))
+        self.assertEqual(validate_spec.title_shape('Đơn tăng nên bếp quá tải.', 'vi'), "'nên'")
+
+
+class DeckVarietyChecks(CoffeeWorkspace, unittest.TestCase):
+    """PAT-DSN-009 (D-125): conclusion device share and runs on 6+ content slides, layout share on 15+ (EN)."""
+
+    def warns(self, spec):
+        return [w for w in validate_spec.validate_slide_spec_dict(spec, 't', self.work)['warnings'] if 'PAT-DSN-009' in w]
+
+    def grown(self):
+        """The benchmark deck with two copies after its first annotation + callout slide: six content slides or more."""
+        spec = self.spec()
+        slides = spec['slides']
+        i = next(k for k, s in enumerate(slides) if validate_spec.conclusion_device(s) == 'annotation + callout')
+        for n in (1, 2):
+            twin = copy.deepcopy(slides[i])
+            twin['slide_id'] = f"{slides[i]['slide_id']}_twin{n}"
+            slides.insert(i + n, twin)
+        for k, s in enumerate(slides, start=1):
+            s['slide_number'] = k
+        return spec, i
+
+    def test_benchmark_deck_raises_nothing(self):
+        self.assertEqual(self.warns(self.spec()), [])
+
+    def test_device_run_and_share(self):
+        spec, i = self.grown()
+        hits = self.warns(spec)
+        self.assertTrue(any(w.startswith(f"{spec['slides'][i + 2]['slide_id']} ") and 'three content slides in a row' in w for w in hits))
+        self.assertTrue(any(w.startswith('Deck devices') and 'annotation + callout' in w for w in hits))
+
+    def test_parallel_set_allows_the_run(self):
+        spec, i = self.grown()
+        slides, j = spec['slides'], i
+        while j < len(slides) and validate_spec.conclusion_device(slides[j]) == 'annotation + callout':
+            slides[j]['layout_spec']['parallel_set'] = 'regions'  # the whole run, which may be longer than three
+            j += 1
+        hits = self.warns(spec)
+        self.assertFalse([w for w in hits if 'in a row' in w])
+        self.assertTrue(any(w.startswith('Deck devices') for w in hits))  # the share still counts
+        self.assertFalse([w for w in validate_spec.validate_slide_spec_dict(spec, 't', self.work)['warnings'] if 'parallel_set' in w and 'unknown key' in w])
+
+    def test_device_names(self):
+        self.assertEqual(validate_spec.conclusion_device({'word_jobs': {}}), 'title only')
+        self.assertEqual(validate_spec.conclusion_device({'word_jobs': {'recommendation_callout': {'text': ' '}}}), 'title only')
+        self.assertEqual(validate_spec.conclusion_device({'word_jobs': {'recommendation_line': {'text': 'Fund it.'}}}), 'recommendation line')
+
+    def test_layout_share_on_long_decks(self):
+        def deck(n, same):
+            jobs = [{'annotations': [{'text': 'a'}]}, {'recommendation_callout': {'text': 'c'}}, {}]
+            return [{'slide_id': f's{k}', 'word_jobs': jobs[k % 3],
+                     'layout_spec': {'layout_type': 'one_sided_right_text' if k < same else ('two_sided_paired_views', 'one_sided_left_text')[k % 2]}} for k in range(n)]
+        self.assertTrue(any(w.startswith('Deck layouts') and '8 of 15' in w for w in validate_spec.deck_variety_warnings(deck(15, 8))))
+        self.assertEqual(validate_spec.deck_variety_warnings(deck(15, 7)), [])
+        self.assertEqual(validate_spec.deck_variety_warnings(deck(14, 14)), [])  # below fifteen content slides
+
+
+class DeckVarietyChecksVi(DeckVarietyChecks):
+    """PAT-DSN-009 on the Vietnamese benchmark."""
+    RUN = ROOT / '50_evals/runs/bench_vi_bep_giao_do_an'
+
 
 class SurveyChecks(CoffeeWorkspace, unittest.TestCase):
     """D-049: G1 placeholders, G2 duplicate titles, G3 untraced numbers, G5 ledger support, G6 accessibility."""
@@ -1133,6 +1310,8 @@ class HeatmapTable(CoffeeWorkspace, unittest.TestCase):
         self.assertEqual(len([sh for sh in shapes if sh.name == 'pai:heat_key']), 5)
         out = html_renderer.compile_html(spec, self.work / 'k.html').read_text(encoding='utf-8')
         self.assertIn('class="heat-key"', out)
+        last = model['key']['edge_labels'][-1]   # run 4: the last label was clipped; half its width is left beside the scale
+        self.assertIn(f'class="heat-scale" style="margin-right: {len(last) / 2 + 0.3:g}ch"', out)
         self.assertTrue(html_renderer.export_slide_pngs(spec, self.work / 'kpng')[-1].exists())
         table['heatmap']['columns'][1]['unit'] = 'people'
         self.assertIn('needs the same `unit`', ' '.join(self.result(spec)['errors']))
@@ -1763,6 +1942,8 @@ class DotPlots(CoffeeWorkspace, unittest.TestCase):
     """D-056 / PAT-VIS-005: horizontal and connected dot plots, connectors, arrows and lighter gridlines."""
     RUN = ROOT / '50_evals/runs/bench_en_software_1plus4'
 
+    DOT_SLIDE = 4  # slide 5, the dot plot; the gate slide comes after it (D-130)
+
     def result(self, spec):
         return validate_spec.validate_slide_spec_dict(spec, 't', self.work)
 
@@ -1792,21 +1973,21 @@ class DotPlots(CoffeeWorkspace, unittest.TestCase):
     def test_pptx_horizontal_vertical_and_arrow(self):
         spec = self.spec()
         deck = pptx_renderer.compile_pptx(spec, self.work / 'h.pptx')
-        cs = self.chart_xml(deck, -1)[0]
+        cs = self.chart_xml(deck, self.DOT_SLIDE)[0]
         self.assertIsNotNone(cs.find('.//{*}scatterChart'))
         err = cs.find('.//{*}errBars')
         self.assertEqual(err.find('{*}errDir').get('val'), 'x')
         from pptx import Presentation
-        names = [sh.name for sh in content_slides(deck)[-1].shapes]
+        names = [sh.name for sh in content_slides(deck)[self.DOT_SLIDE].shapes]
         self.assertEqual(names.count('pai:label'), 4)
         self.assertIn('E5E7EB', ''.join(el.get('val', '') for el in self.chart_xml(deck, 0)[0].iter('{*}srgbClr')))  # P10 gridlines
         p = self.panel(spec)
         p['orientation'] = 'vertical'
         deck = pptx_renderer.compile_pptx(spec, self.work / 'v.pptx')
-        self.assertIsNotNone(self.chart_xml(deck, -1)[0].find('.//{*}hiLowLines'))
+        self.assertIsNotNone(self.chart_xml(deck, self.DOT_SLIDE)[0].find('.//{*}hiLowLines'))
         p['connector'] = 'arrow'
         deck = pptx_renderer.compile_pptx(spec, self.work / 'a.pptx')
-        err = self.chart_xml(deck, -1)[0].find('.//{*}errBars')
+        err = self.chart_xml(deck, self.DOT_SLIDE)[0].find('.//{*}errBars')
         self.assertEqual(err.find('.//{*}tailEnd').get('w'), 'lg')
         plus = [float(v.text) for v in err.find('{*}plus').iter('{*}v')]
         gaps = [b['value'] - a['value'] for a, b in zip(p['series'][0]['data_points'], p['series'][1]['data_points'])]
@@ -2849,6 +3030,75 @@ class EditorialTemplate(CoffeeWorkspace, unittest.TestCase):
         found = deckctl.aptos_font_found()
         self.assertTrue(found is None or 'ptos' in found)
 
+    def test_doctor_names_unreadable_font_folders(self):
+        """Run 5 §5.6: in Codex's sandbox the cloud-font cache could not be read, and doctor said Aptos was missing."""
+        with patch.object(deckctl, 'registered_aptos', return_value='the user font list (C:/x/Aptos.ttf)'):
+            self.assertEqual(deckctl.aptos_font_lookup(), ('the user font list (C:/x/Aptos.ttf)', []))
+        with patch.object(deckctl, 'registered_aptos', return_value=None), \
+             patch.object(Path, 'is_dir', return_value=True), \
+             patch.object(Path, 'rglob', side_effect=PermissionError('denied')):
+            found, unread = deckctl.aptos_font_lookup()
+            self.assertIsNone(found)
+            self.assertTrue(any('CloudFonts' in u for u in unread), unread)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                deckctl.doctor()
+            line = next(l for l in out.getvalue().splitlines() if 'Aptos font' in l)
+            self.assertIn('not checked', line)
+            self.assertNotIn('not found', line)
+
+    def test_html_qa_profiles_are_removed(self):
+        """Run 5 §5.5: four `pai_html_qa_*` folders were left in the workspace after the browser crashed."""
+        import html_qa
+        import os
+        import time
+        tmp = self.work / 'tmp'
+        tmp.mkdir()
+        with patch.object(tempfile, 'tempdir', str(tmp)):
+            stale = tmp / 'pai_html_qa_old'
+            fresh = tmp / 'pai_html_qa_new'
+            other = tmp / 'someone_else_old'
+            for d in (stale, fresh, other):
+                (d / 'Default').mkdir(parents=True)
+            past = time.time() - 7200
+            for d in (stale, other):
+                os.utime(d, (past, past))
+            html_qa.sweep_stale_profiles()
+            self.assertEqual(sorted(p.name for p in tmp.iterdir()), ['pai_html_qa_new', 'someone_else_old'])
+            def crash(cmd, **kw):
+                profile = next(c.split('=', 1)[1] for c in cmd if c.startswith('--user-data-dir='))
+                (Path(profile) / 'Crashpad').mkdir()
+                self.assertIn('--disable-crash-reporter', cmd)
+                raise OSError('crash reporter failed to start')
+            with patch.object(html_qa.subprocess, 'run', side_effect=crash):
+                with self.assertRaises(OSError):
+                    html_qa.run_headless('chrome.exe', 'file:///x', [], 100, 100)
+            self.assertEqual(sorted(p.name for p in tmp.iterdir()), ['pai_html_qa_new', 'someone_else_old'])
+
+    def test_libreoffice_retries_with_a_local_temp_folder(self):
+        """Run 5 §5.5: the first LibreOffice run in Codex's sandbox exited 3221226505; a local temp folder and software drawing worked."""
+        import subprocess
+        import render_qa_pngs
+        out = self.work / 'lo'
+        out.mkdir()
+        pptx = self.work / 'deck.pptx'
+        calls = []
+        def run(cmd, **kw):
+            calls.append(kw.get('env'))
+            if len(calls) == 1:
+                return subprocess.CompletedProcess(cmd, 3221226505, '', 'crash')
+            (out / 'deck.pdf').write_bytes(b'%PDF')
+            return subprocess.CompletedProcess(cmd, 0, '', '')
+        with patch.object(render_qa_pngs.subprocess, 'run', side_effect=run):
+            self.assertEqual(render_qa_pngs.convert_pptx_to_pdf('soffice', pptx, out), out / 'deck.pdf')
+        self.assertIsNone(calls[0])
+        self.assertEqual(calls[1]['TMP'], str(out / 'lo_tmp'))
+        self.assertEqual(calls[1]['SAL_DISABLESKIA'], '1')
+        (out / 'deck.pdf').unlink()
+        with patch.object(render_qa_pngs.subprocess, 'run', return_value=subprocess.CompletedProcess([], 1, '', 'no')):
+            with self.assertRaisesRegex(RuntimeError, r'exit 1, then 1 on the retry'):
+                render_qa_pngs.convert_pptx_to_pdf('soffice', pptx, out)
+
 
 class WaterfallCharts(CoffeeWorkspace, unittest.TestCase):
     """D-067 / PAT-VIS-011: waterfall contract, validator rules, native build and the HTML mirror."""
@@ -3034,6 +3284,801 @@ class OnChartNotes(CoffeeWorkspace, unittest.TestCase):
         self.assertEqual(chart_marks.note_targets(sl, 'vi'), {})
         panel = sl['visual_spec']['panels'][0]
         self.assertEqual(chart_marks.find_category(panel['x_axis']['categories'], '12:00'), panel['x_axis']['categories'].index('12:00'))
+
+
+class NumberedMarks(CoffeeWorkspace, unittest.TestCase):
+    """D-127 / PAT-VIS-017: numbered marks on a single-series bar chart, paired with numbered text items (EN, columns)."""
+    RUN = ROOT / '50_evals/runs/bench_en_nurse_staffing'
+    SLIDE = 'slide_02'
+    TEXTS = ('The fixed team clears more patients per shift', 'The current roster is the baseline to beat', 'Short note')
+
+    def slide(self, spec):
+        return next(sl for sl in spec['slides'] if sl['slide_id'] == self.SLIDE)
+
+    def panel(self, spec):
+        return self.slide(spec)['visual_spec']['panels'][0]
+
+    def marks(self, spec, *marks):
+        """(text, marker, anchor, end) per annotation; marker None leaves the field out."""
+        pid = self.panel(spec)['panel_id']
+        self.slide(spec)['word_jobs']['annotations'] = [
+            {'text': t, 'target_panel_id': pid, 'anchor_data_point': a, **({'marker': m} if m is not None else {}), **({'anchor_end_data_point': e} if e else {})}
+            for t, m, a, e in marks
+        ]
+
+    def warns(self, spec):
+        return [w for w in validate_spec.validate_slide_spec_dict(spec, 't', self.work)['warnings'] if 'PAT-VIS-017' in w]
+
+    def names(self, spec):
+        deck = pptx_renderer.compile_pptx(spec, self.work / 'm.pptx')
+        slide_no = [sl['slide_id'] for sl in spec['slides']].index(self.SLIDE)
+        return list(content_slides(deck)[slide_no].shapes)
+
+    def section(self, spec):
+        page = html_renderer.compile_html(spec, self.work / 'm.html').read_text(encoding='utf-8')
+        return re.search(rf'<section class="slide[^"]*" id="{self.SLIDE}".*?</section>', page, re.S).group(0)
+
+    def test_benchmark_raises_nothing(self):
+        self.assertEqual(self.warns(self.spec()), [])
+
+    def test_two_marks_pair_with_numbered_items(self):
+        spec = self.spec()
+        cats = self.panel(spec)['x_axis']['categories']
+        self.marks(spec, (self.TEXTS[0], 1, cats[-1], None), (self.TEXTS[1], 2, cats[0], None))
+        self.assertEqual(self.warns(spec), [])
+        targets = chart_marks.mark_targets(self.slide(spec))
+        self.assertEqual([t['number'] for _, t in sorted(targets.items())], [1, 2])
+        self.assertEqual(chart_marks.note_targets(self.slide(spec), spec['deck_meta'].get('deck_language', 'en')), {})  # never also a note
+        shapes = self.names(spec)
+        dots = [sh for sh in shapes if sh.name == 'pai:mark_number']
+        self.assertEqual(sorted(sh.text_frame.text for sh in dots), ['1', '1', '2', '2'])  # one on the chart, one on its item
+        self.assertNotIn('pai:event_ring', [sh.name for sh in shapes])
+        texts = [sh.text_frame.text for sh in shapes if sh.has_text_frame]
+        for t in self.TEXTS[:2]:
+            self.assertEqual(texts.count(t), 1)
+        sec = self.section(spec)
+        self.assertEqual(sec.count('class="ann-note numbered-mark"'), 2)
+        self.assertEqual(sec.count('class="mark-badge"'), 2)
+        self.assertNotIn('event-ring', sec)
+
+    def test_outline_around_adjacent_bars(self):
+        spec = self.spec()
+        cats = self.panel(spec)['x_axis']['categories']
+        self.marks(spec, (self.TEXTS[0], 1, cats[0], cats[1]))
+        self.assertEqual(self.warns(spec), [])
+        names = [sh.name for sh in self.names(spec)]
+        self.assertEqual(names.count('pai:mark_outline'), 1)
+        self.assertEqual(names.count('pai:mark_number'), 2)
+        self.assertNotIn('pai:event_band', names)
+        sec = self.section(spec)
+        self.assertEqual(sec.count('class="mark-outline"'), 1)
+        self.assertNotIn('event-band', sec)
+
+    def test_pairs_order_and_count(self):
+        spec = self.spec()
+        cats = self.panel(spec)['x_axis']['categories']
+        self.marks(spec, (self.TEXTS[0], 2, cats[-1], None), (self.TEXTS[1], 1, cats[0], None))
+        self.assertTrue(any('number them 1, 2, 3 in the order' in w for w in self.warns(spec)))
+        self.marks(spec, (self.TEXTS[0], 1, cats[-1], None), (self.TEXTS[1], 1, cats[0], None))
+        self.assertTrue(any('share one mark number' in w for w in self.warns(spec)))
+        self.marks(spec, (self.TEXTS[0], 4, cats[-1], None))
+        self.assertTrue(any('`marker` is a number from 1 to 3' in w for w in self.warns(spec)))
+        self.marks(spec, ('', 1, cats[-1], None))
+        self.assertTrue(any('has no text item' in w for w in self.warns(spec)))
+        self.marks(spec, *[(self.TEXTS[0], n, cats[0], None) for n in (1, 2, 3, 4)])
+        self.assertTrue(any('4 numbered marks on one chart' in w for w in self.warns(spec)))
+
+    def test_anchors_resolve(self):
+        spec = self.spec()
+        cats = self.panel(spec)['x_axis']['categories']
+        self.marks(spec, (self.TEXTS[0], 1, 'No such category', None))
+        self.assertTrue(any("is not a category of panel" in w for w in self.warns(spec)))
+        self.assertEqual(chart_marks.mark_targets(self.slide(spec)), {})
+        self.marks(spec, (self.TEXTS[0], 1, cats[1], cats[0]))
+        self.assertTrue(any('an outline runs from' in w for w in self.warns(spec)))
+
+    def test_unsupported_chart_drops_the_numbers(self):
+        spec = self.spec()
+        panel = self.panel(spec)
+        cats = panel['x_axis']['categories']
+        panel['series'][0]['data_points'][0]['value'] = -abs(panel['series'][0]['data_points'][0]['value'])
+        self.marks(spec, (self.TEXTS[0], 1, cats[-1], None))
+        self.assertTrue(any('has a negative value' in w for w in self.warns(spec)))
+        self.assertEqual(chart_marks.mark_targets(self.slide(spec)), {})
+        self.assertNotIn('pai:mark_number', [sh.name for sh in self.names(spec)])
+        self.assertNotIn('mark-badge', self.section(spec))
+        spec = self.spec()
+        panel = self.panel(spec)
+        panel['series'].append(copy.deepcopy(panel['series'][0]))
+        panel['series'][1]['series_name'] = 'Copy'
+        self.marks(spec, (self.TEXTS[0], 1, cats[-1], None))
+        self.assertTrue(any('series, not one' in w for w in self.warns(spec)))
+
+    def test_mark_and_note_on_one_bar(self):
+        spec = self.spec()
+        panel = self.panel(spec)
+        panel['chart_family'] = 'vertical_bar_chart'  # notes go on columns (D-074)
+        cats = panel['x_axis']['categories']
+        self.marks(spec, (self.TEXTS[0], 1, cats[-1], None), (self.TEXTS[2], None, cats[-1], None))
+        self.assertTrue(any('point at the same bars' in w for w in self.warns(spec)))
+
+
+class NumberedMarksVi(NumberedMarks):
+    """PAT-VIS-017 on a Vietnamese deck with horizontal bars."""
+    RUN = ROOT / '50_evals/runs/bench_vi_briefing_no_ask'
+    SLIDE = 'slide_02'
+    TEXTS = ('Hai khó khăn đầu chiếm phần lớn câu trả lời', 'Khó khăn cuối ít gặp nhưng cần kiểm tra lại', 'Ghi chú ngắn')
+
+
+class EstimateChecks(CoffeeWorkspace, unittest.TestCase):
+    """D-128 / PAT-VIS-016: an estimate recomputes from its drivers, shows its basis line and has a driver table (EN)."""
+    RUN = ROOT / '50_evals/runs/bench_en_coffee_two_tier'
+    TEXTS = ('Base rate', 'Visits per week', 'Weeks open', 'Assumes the pilot keeps its current hours.', 'Visits per week moves the estimate most.',
+             'Estimate drivers, low and high', 'Driver')
+
+    def warns(self, spec):
+        return [w for w in validate_spec.validate_slide_spec_dict(spec, 't', self.work)['warnings'] if 'PAT-VIS-016' in w]
+
+    def shown_point(self, spec):
+        for sl in spec['slides']:
+            for p in (sl.get('visual_spec') or {}).get('panels') or []:
+                if p.get('chart_family') in ('vertical_bar_chart', 'horizontal_bar_chart', 'line_chart'):
+                    for dp in p['series'][0]['data_points']:
+                        if isinstance(dp.get('value'), (int, float)) and dp['value'] > 0:
+                            return sl, dp
+        raise AssertionError('no positive chart point in the fixture')
+
+    def build(self, spec, with_table=True):
+        """Show one chart value as estimate x * y * z, with ranges, a basis line and a driver table in the appendix."""
+        sl, dp = self.shown_point(spec)
+        v = float(dp['value'])
+        x = v / 4.0
+        drivers = [
+            {'driver_id': 'x', 'label': self.TEXTS[0], 'value': x, 'value_label': f'{x:g}', 'basis': 'Pilot records', 'range': {'low': 0.8 * x, 'high': 1.2 * x, 'basis': 'Plus or minus a fifth'}},
+            {'driver_id': 'y', 'label': self.TEXTS[1], 'value': 2.0, 'value_label': '2', 'basis': 'Pilot records', 'range': {'low': 1.5, 'high': 2.5, 'basis': 'Seasonal spread'}},
+            {'driver_id': 'z', 'label': self.TEXTS[2], 'value': 2.0, 'value_label': '2', 'basis': 'Calendar', 'range': {'low': 1.8, 'high': 2.0, 'basis': 'Closures'}},
+        ]
+        spec['estimates'] = [{'estimate_id': 'est', 'value': v, 'formula': 'x * y * z', 'assumptions': [self.TEXTS[3]], 'drivers': drivers}]
+        dp.pop('source_cell_ref', None)
+        dp.pop('aggregation', None)
+        dp['estimate_id'] = 'est'
+        sl['word_jobs']['basis_line'] = f'{x:g} × 2 × 2'
+        if not with_table:
+            return sl, dp
+        rows = []
+        for d in sorted(drivers, key=lambda d: -abs(self.result(drivers, d['driver_id'], d['range']['high']) - self.result(drivers, d['driver_id'], d['range']['low']))):
+            lo, hi = d['range']['low'], d['range']['high']
+            cell = lambda val: {'value': round(val, 4), 'formatted_label': f'{round(val, 4):g}'}
+            rows.append({'row_id': d['driver_id'], 'cells': {
+                'driver': {'text': d['label']}, 'low': cell(lo), 'high': cell(hi),
+                'result_low': cell(self.result(drivers, d['driver_id'], lo)), 'result_high': cell(self.result(drivers, d['driver_id'], hi))}})
+        spec.setdefault('appendix_slides', []).append({
+            'slide_id': 'slide_drivers', 'slide_number': len(spec['slides']) + len(spec['appendix_slides']) + 1, 'arc_stage': 'appendix',
+            'layout_spec': {'layout_type': 'data_table', 'upper_left_z_anchor': True, 'grid_alignment_verified': True},
+            'word_jobs': {'takeaway_title': {'text': self.TEXTS[4], 'token_count': len(self.TEXTS[4].split()), 'sentence_case_verified': True, 'active_verb_verified': True},
+                          'no_triple_headline_repetition_verified': True, 'direct_labels_mode': 'none_statement_slide', 'annotations': [], 'source_footnote': 'Source: pilot records.'},
+            'table_spec': {
+                'g3_tradeoff_record': {'selected_option_summary': 'Driver table', 'shows': 'Each driver range', 'obscures': 'Joint moves', 'rejected_alternatives': ['Tornado chart']},
+                'table_title': self.TEXTS[5],
+                'columns': [{'col_id': 'driver', 'header': self.TEXTS[6], 'kind': 'text'}] + [{'col_id': c, 'header': c, 'kind': 'number', 'number_format': '0.0'} for c in ('low', 'high', 'result_low', 'result_high')],
+                'rows': rows, 'focal': {'kind': 'row', 'row_id': rows[0]['row_id']}, 'sensitivity_for': 'est'}})
+        return sl, dp
+
+    @staticmethod
+    def result(drivers, key, val):
+        env = {d['driver_id']: d['value'] for d in drivers}
+        env[key] = val
+        return env['x'] * env['y'] * env['z']
+
+    def table(self, spec):
+        return next(s for s in spec['appendix_slides'] if s['slide_id'] == 'slide_drivers')['table_spec']
+
+    def test_benchmark_raises_nothing(self):
+        self.assertEqual(self.warns(self.spec()), [])
+
+    def test_clean_estimate_is_quiet_and_rendered(self):
+        spec = self.spec()
+        sl, _ = self.build(spec)
+        self.assertEqual(self.warns(spec), [])
+        self.assertEqual([r['row_id'] for r in self.table(spec)['rows']], ['y', 'x', 'z'])  # by swing
+        res = validate_spec.validate_slide_spec_dict(spec, 't', self.work)
+        self.assertFalse([e for e in res['errors'] if 'source_cell_ref' in e and ('slide_drivers' in e or sl['slide_id'] in e)])
+        deck = pptx_renderer.compile_pptx(spec, self.work / 'e.pptx')
+        slide_no = [s['slide_id'] for s in spec['slides']].index(sl['slide_id'])
+        basis = [sh.text_frame.text for sh in content_slides(deck)[slide_no].shapes if sh.name == 'pai:basis_line']
+        self.assertEqual(len(basis), 1)
+        self.assertTrue(basis[0].startswith(('Basis: ', 'Cơ sở: ')))
+        page = html_renderer.compile_html(spec, self.work / 'e.html').read_text(encoding='utf-8')
+        shown = sum(1 for s in spec['slides'] + (spec.get('appendix_slides') or []) if (s.get('word_jobs') or {}).get('basis_line'))
+        self.assertEqual(page.count('class="reading-note basis-line"'), shown)  # the benchmark's own basis lines too (D-124 §2)
+
+    def test_formula_and_declaration(self):
+        spec = self.spec()
+        self.build(spec)
+        est = spec['estimates'][0]
+        est['value'] *= 2
+        self.assertTrue(any('`formula` gives' in w for w in self.warns(spec)))
+        est['value'] /= 2
+        est['formula'] = '__import__("os")'
+        self.assertTrue(any('is not plain arithmetic' in w for w in self.warns(spec)))
+        est['formula'] = 'x * y * w'
+        self.assertTrue(any('which no driver defines' in w for w in self.warns(spec)))
+        est['formula'] = 'x * y * z'
+        est['assumptions'] = []
+        self.assertTrue(any('at least one assumption' in w for w in self.warns(spec)))
+        est['assumptions'] = [self.TEXTS[3]]
+        est['drivers'][2].pop('basis')
+        self.assertTrue(any('drivers.z' in w and 'is traced' in w for w in self.warns(spec)))
+        est['drivers'][2]['basis'] = 'Calendar'
+        est['drivers'][2]['range'] = {'low': 2.5, 'high': 3.0, 'basis': 'x'}
+        self.assertTrue(any('outside its range' in w for w in self.warns(spec)))
+        est['drivers'][2].pop('range')
+        self.assertTrue(any('gives each a `range`' in w for w in self.warns(spec)))
+
+    def test_basis_on_the_slide(self):
+        spec = self.spec()
+        sl, dp = self.build(spec)
+        sl['word_jobs']['basis_line'] = '2 × 2'
+        self.assertTrue(any('does not show' in w for w in self.warns(spec)))
+        sl['word_jobs'].pop('basis_line')
+        self.assertTrue(any('give its build in `word_jobs.basis_line`' in w for w in self.warns(spec)))
+        spec = self.spec()
+        sl, dp = self.build(spec)
+        spec['estimates'][0]['value'] += 1000
+        spec['estimates'][0]['formula'] = f"x * y * z + 1000"
+        self.assertTrue(any(f"but estimate 'est' is" in w for w in self.warns(spec)))
+        dp['estimate_id'] = 'nope'
+        self.assertTrue(any("'nope' is not in `estimates`" in w for w in self.warns(spec)))
+
+    def test_driver_table(self):
+        spec = self.spec()
+        self.build(spec, with_table=False)
+        self.assertTrue(any('needs a driver table' in w for w in self.warns(spec)))
+        spec = self.spec()
+        self.build(spec)
+        rows = self.table(spec)['rows']
+        rows[0], rows[1] = rows[1], rows[0]
+        self.assertTrue(any('largest first' in w for w in self.warns(spec)))
+        rows[0], rows[1] = rows[1], rows[0]
+        self.table(spec)['focal'] = {'kind': 'row', 'row_id': rows[2]['row_id']}
+        self.assertTrue(any('one focal row' in w for w in self.warns(spec)))
+        self.table(spec)['focal'] = {'kind': 'row', 'row_id': rows[0]['row_id']}
+        rows[1]['cells']['result_high']['value'] *= 1.5
+        self.assertTrue(any('`result_high` is' in w for w in self.warns(spec)))
+        rows.pop()
+        self.assertTrue(any('has no row for z' in w for w in self.warns(spec)))
+
+
+class EstimateChecksVi(EstimateChecks):
+    """PAT-VIS-016 on a Vietnamese deck."""
+    RUN = ROOT / '50_evals/runs/bench_vi_briefing_no_ask'
+    TEXTS = ('Mức cơ sở', 'Lượt mỗi tuần', 'Số tuần mở cửa', 'Giả định thí điểm giữ giờ mở cửa hiện tại.', 'Lượt mỗi tuần làm ước tính dao động nhiều nhất.',
+             'Các yếu tố của ước tính, mức thấp và cao', 'Yếu tố')
+
+
+class DecisionAudit(CoffeeWorkspace, unittest.TestCase):
+    """D-129 / PAT-STR-005: the decision audit at G2, placed, traced, gated and kept within the base case (EN)."""
+    RUN = ROOT / '50_evals/runs/bench_en_coffee_two_tier'
+    ALTERNATIVE = ('Extend evening hours', 0.4, 'initiatives.csv!R4C3')
+    RANGE_OK = (1.5, 2.4, 2.8)          # the closing title states 2.4, the base
+    RANGE_EDGE = (1.5, 2.0, 2.4)        # the same title now states the high case
+    TITLE_OLD, TITLE_NEW = 'recover $2.4M', 'recover up to $2.4M'
+    EDGE_SLIDE = 'Storyline Slide 4'
+    TEXTS = ('Hiring takes eight weeks', 'Recovery starts later', 'Fill rate of the open roles', 'Recovery after the quarter',
+             'After one quarter', 'Pause the hiring drive', 'Sales recovery', 'Stop the refresh')
+
+    def path(self):
+        return self.work / 'artifacts/storyline.md'
+
+    def audit(self, rng=None):
+        t = self.TEXTS
+        low, base, high = rng or self.RANGE_OK
+        option, value, ref = self.ALTERNATIVE
+        return {
+            'constraints': [{'item': t[0], 'kind': 'constraint', 'effect': t[1], 'placement': 'appendix'}],
+            'strongest_alternative': {'option': option, 'result': option, 'value': value, 'source_cell_ref': ref, 'placement': 'main'},
+            'flip_point': {'input': t[2], 'value': 50, 'basis': t[2], 'placement': 'appendix'},
+            'range': {'metric': t[6], 'low': low, 'base': base, 'high': high, 'basis': t[6], 'placement': 'main'},
+            'gates_placement': 'appendix',
+            'gates': [
+                {'metric': t[3], 'threshold': low, 'when': t[4], 'response': t[5], 'basis': t[6], 'placement': 'appendix'},
+                {'metric': t[6], 'threshold': low, 'when': t[4], 'response': t[7], 'basis': t[6], 'placement': 'appendix'},
+            ],
+        }
+
+    def set_storyline(self, audit, title_from=None, title_to=None):
+        fm, body, _ = validate_spec.parse_markdown_frontmatter(self.path())
+        if audit is None:
+            fm.pop('decision_audit', None)
+        else:
+            fm['decision_audit'] = audit
+        fm['checkpoint_g2_status'] = 'draft'
+        fm['checkpoint_g3_status'] = 'pending'
+        fm.pop('approvals', None)
+        if title_from:
+            self.assertIn(title_from, body)
+            body = body.replace(title_from, title_to)
+        self.path().write_text('---\n' + yaml.safe_dump(fm, allow_unicode=True, sort_keys=False) + '---' + body, encoding='utf-8')
+
+    def warns(self):
+        return [w for w in validate_spec.validate_storyline(self.path())['warnings'] if 'PAT-STR-005' in w]
+
+    def test_complete_audit_is_quiet(self):
+        self.set_storyline(self.audit())
+        self.assertEqual(self.warns(), [])
+
+    def test_missing_audit_warns_for_decision_only(self):
+        self.set_storyline(None)
+        self.assertTrue(any('no `decision_audit`' in w for w in self.warns()))
+        self.set_brief(action_contract={'objective': 'shared_understanding'})
+        self.assertEqual(self.warns(), [])
+
+    def test_missing_parts_and_placement(self):
+        a = self.audit()
+        del a['flip_point']
+        a['constraints'][0]['placement'] = 'drop'
+        a['range']['placement'] = 'slide'
+        self.set_storyline(a)
+        w = self.warns()
+        self.assertTrue(any('has no flip_point' in x for x in w))
+        self.assertTrue(any('constraints[0]' in x and 'drop_reason' in x for x in w))
+        self.assertTrue(any('range' in x and '`placement` must be one of' in x for x in w))
+        a['constraints'][0]['drop_reason'] = self.TEXTS[1]
+        a['range']['placement'] = 'main'
+        a['flip_point'] = {'input': self.TEXTS[2], 'open_question': True, 'placement': 'appendix'}
+        self.set_storyline(a)
+        self.assertEqual(self.warns(), [])
+
+    def test_numbers_are_traced(self):
+        a = self.audit()
+        del a['flip_point']['basis']
+        a['strongest_alternative']['value'] = self.ALTERNATIVE[1] * 1.5
+        self.set_storyline(a)
+        w = self.warns()
+        self.assertTrue(any('flip_point' in x and 'no `source_cell_ref` or `basis`' in x for x in w))
+        self.assertTrue(any('strongest_alternative' in x and 'does not match source' in x for x in w))
+        a['flip_point']['open_question'] = True
+        a['strongest_alternative']['value'] = self.ALTERNATIVE[1]
+        self.set_storyline(a)
+        self.assertEqual(self.warns(), [])
+
+    def test_flip_point_without_value(self):
+        a = self.audit()
+        del a['flip_point']['value']
+        self.set_storyline(a)
+        self.assertTrue(any('`flip_point` has no `value`' in x for x in self.warns()))
+
+    def test_range_order(self):
+        low, base, high = self.RANGE_OK
+        self.set_storyline(self.audit((low, high, base)))
+        self.assertTrue(any('low <= base <= high' in x for x in self.warns()))
+
+    def test_title_states_the_high_case(self):
+        self.set_storyline(self.audit(self.RANGE_EDGE))
+        w = self.warns()
+        self.assertTrue(any(x.startswith(self.EDGE_SLIDE) and 'high case' in x for x in w), w)
+        self.set_storyline(self.audit(self.RANGE_EDGE), self.TITLE_OLD, self.TITLE_NEW)
+        self.assertEqual(self.warns(), [])
+
+    def test_gates(self):
+        a = self.audit()
+        a['gates'] = a['gates'][:1]
+        del a['gates'][0]['response']
+        self.set_storyline(a)
+        w = self.warns()
+        self.assertTrue(any('1 decision gate(s)' in x for x in w))
+        self.assertTrue(any('gates[0]' in x and 'missing response' in x for x in w))
+
+    def test_gate_placement(self):
+        a = self.audit()
+        a['gates'][0]['placement'] = 'main'
+        self.set_storyline(a)
+        self.assertTrue(any('gates[0]' in x and 'gates_placement: closing' in x for x in self.warns()))
+        a['gates_placement'] = 'closing'
+        self.set_storyline(a)
+        w = self.warns()
+        self.assertTrue(any("owner's choice" in x for x in w))
+        self.assertTrue(any('gates[1]' in x and 'set `placement: main`' in x for x in w))
+        a['owner_choice'] = True
+        a['gates'][1]['placement'] = 'main'
+        self.set_storyline(a)
+        self.assertEqual(self.warns(), [])
+
+
+class DecisionAuditVi(DecisionAudit):
+    """PAT-STR-005 on the Vietnamese benchmark."""
+    RUN = ROOT / '50_evals/runs/bench_vi_bep_giao_do_an'
+    ALTERNATIVE = ('Thuê thêm một ca bếp', 480, 'refund_cost.csv!R3C2')
+    RANGE_OK = (1.5, 1.8, 2.1)          # slide 3 states 1,8 tỷ, the base
+    RANGE_EDGE = (1.2, 1.5, 1.8)
+    TITLE_OLD, TITLE_NEW = 'tốn 1,8 tỷ', 'tốn tối đa 1,8 tỷ'
+    EDGE_SLIDE = 'Storyline Slide 3'
+    TEXTS = ('Bếp chỉ thêm được một trạm', 'Năng lực giờ đỉnh tăng chậm hơn', 'Số đơn mỗi 15 phút giờ đỉnh', 'Tỷ lệ giao trễ giờ đỉnh',
+             'Sau một tháng', 'Quay lại lịch ăn ca cũ', 'Chi phí hoàn tiền mỗi quý', 'Xem lại năng lực bếp')
+
+
+class AuditOnSlides(CoffeeWorkspace, unittest.TestCase):
+    """D-130 / PAT-STR-005: findings placed in the main deck or the appendix reach the slides (EN)."""
+    RUN = ROOT / '50_evals/runs/bench_en_coffee_two_tier'
+    GATE_SLIDE, RANGE_SLIDE = 'slide_15', 'slide_04'
+
+    def warns(self, spec):
+        return [w for w in validate_spec.validate_slide_spec_dict(spec, 't', self.work)['warnings'] if 'PAT-STR-005' in w]
+
+    def contract(self, spec, slide_id):
+        return next(s for s in spec['slides'] + spec['appendix_slides'] if s['slide_id'] == slide_id)['claim_evidence_contract']
+
+    def edit_audit(self, fn):
+        path = self.work / 'artifacts/storyline.md'
+        fm, body, _ = validate_spec.parse_markdown_frontmatter(path)
+        fn(fm['decision_audit'])
+        path.write_text('---\n' + yaml.safe_dump(fm, allow_unicode=True, sort_keys=False) + '---' + body, encoding='utf-8')
+
+    def test_benchmark_is_quiet(self):
+        res = validate_spec.validate_slide_spec_dict(self.spec(), 't', self.work)
+        self.assertEqual([w for w in res['warnings'] if 'PAT-STR-005' in w or 'audit_refs' in w], [])
+        self.assertIn('audit_on_slides', res['machine_checks'])
+
+    def test_lost_gates_warn_once_and_skip_open_questions(self):
+        spec = self.spec()
+        self.contract(spec, self.GATE_SLIDE).pop('audit_refs')
+        w = self.warns(spec)
+        self.assertEqual(len(w), 1, w)
+        for name in ('flip_point', 'gates[0]', 'gates[1]'):
+            self.assertIn(name, w[0])
+        self.edit_audit(lambda a: (a['flip_point'].update(open_question=True), [g.update(placement='drop', drop_reason='x') for g in a['gates']]))
+        self.assertFalse([x for x in self.warns(spec) if 'flip_point' in x or 'gates' in x])
+
+    def test_wrong_part_of_the_deck(self):
+        self.edit_audit(lambda a: a['range'].update(placement='appendix'))
+        w = self.warns(self.spec())
+        self.assertTrue(any('decision_audit.range' in x and f'only {self.RANGE_SLIDE} shows it' in x for x in w), w)
+
+    def test_number_must_be_on_the_slide(self):
+        self.edit_audit(lambda a: a['gates'][0].update(threshold=777))
+        w = self.warns(self.spec())
+        self.assertTrue(any('decision_audit.gates[0]' in x and 'shows none of its numbers (777)' in x for x in w), w)
+        spec = self.spec()  # the speaker notes do not count
+        slide = next(s for s in spec['appendix_slides'] if s['slide_id'] == self.GATE_SLIDE)
+        slide['progressive_reveal'] = {'enabled': True, 'standalone_self_sufficient_verified': True, 'reveal_steps': [
+            {'step_number': 1, 'visible_panel_ids': [], 'visible_series_roles': [], 'show_annotations': True, 'show_recommendation_callout': True, 'speaker_notes': '777'}]}
+        self.assertTrue(any('gates[0]' in x for x in self.warns(spec)))
+
+    def test_unknown_ref(self):
+        spec = self.spec()
+        self.contract(spec, self.RANGE_SLIDE)['audit_refs'].append('gates[7]')
+        self.assertTrue(any("'gates[7]' is no finding" in x for x in self.warns(spec)))
+
+    def test_shared_understanding_is_skipped(self):
+        spec = self.spec()
+        self.contract(spec, self.GATE_SLIDE).pop('audit_refs')
+        self.set_brief(action_contract={'objective': 'shared_understanding'})
+        self.assertEqual(self.warns(spec), [])
+
+
+class AuditOnSlidesVi(AuditOnSlides):
+    """D-130 on the Vietnamese benchmark (decimal commas, live deck)."""
+    RUN = ROOT / '50_evals/runs/bench_vi_bep_giao_do_an'
+    GATE_SLIDE, RANGE_SLIDE = 'slide_06', 'slide_03'
+
+
+class AuditNumbers(unittest.TestCase):
+    def test_shown_number_rules(self):
+        def slide(text):
+            return {'word_jobs': {'annotations': [{'text': text}]}}
+        shows = validate_spec.slide_shows_number
+        self.assertTrue(shows(slide('Recovers $2.4M'), 2.4, 'en'))
+        self.assertTrue(shows(slide('Tốn 1,8 tỷ đồng'), 1800, 'vi'))
+        self.assertTrue(shows(slide('Move $12M'), -12, 'en'))
+        self.assertFalse(shows(slide('Two drinks, 2 weeks'), 2.4, 'en'))
+        self.assertFalse(shows(slide('0 stores'), 0.4, 'en'))
+        self.assertTrue(shows(slide('Below 0%'), 0, 'en'))
+
+    def test_csv_cells_are_not_joined(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            Path(d, 'a.csv').write_text('hour,now,new\n14:00,40,24\n15:00,"1,234",7\n', encoding='utf-8')
+            Path(d, 'b.csv').write_text('a;b\n72,3;5\n', encoding='utf-8')
+            found = validate_spec.input_numbers(Path(d))
+        for n in (24.0, 40.0, 1234.0, 7.0, 72.3):
+            self.assertIn(n, found)
+        self.assertNotIn(40.24, found)
+
+
+class CompileWorkspace(CoffeeWorkspace):
+    """Edits to the brief, the storyline and the slides of a deck built from a finished analysis (D-131)."""
+
+    def edit(self, name, fn):
+        path = self.work / 'artifacts' / name
+        fm, body, _ = validate_spec.parse_markdown_frontmatter(path)
+        fn(fm)
+        path.write_text('---\n' + yaml.safe_dump(fm, allow_unicode=True, sort_keys=False) + '---' + body, encoding='utf-8')
+
+    def brief(self, fn):
+        self.edit('context_brief.md', fn)
+
+    def story(self, fn):
+        self.edit('storyline.md', fn)
+
+    def unit(self, fm, name):
+        return next(u for u in fm['decision_units'] if u['id'] == name)
+
+    def mapped(self, fm, name):
+        return next(m for m in fm['unit_map'] if m['unit'] == name)
+
+    def warns(self, gate, spec=None):
+        art = self.work / 'artifacts'
+        res = {'G1': lambda: validate_spec.validate_context_brief(art / 'context_brief.md'),
+               'G2': lambda: validate_spec.validate_storyline(art / 'storyline.md'),
+               'G4': lambda: validate_spec.validate_slide_spec_dict(spec or self.spec(), 't', self.work)}[gate]()
+        return [w for w in res['warnings'] if 'PRIN-AI-005' in w]
+
+    def slide(self, spec, n):
+        return next(s for s in spec['slides'] + spec['appendix_slides'] if s['slide_number'] == n)
+
+
+class CompileVi(CompileWorkspace, unittest.TestCase):
+    """D-131 / PRIN-AI-005 on the compile benchmark: the source says 1,5 tỷ đồng, its own table 4,4 - 3,2 = 1,2."""
+    RUN = ROOT / '50_evals/runs/bench_vi_xe_dien_compile'
+
+    def test_benchmark_is_quiet(self):
+        for gate in ('G1', 'G2', 'G4'):
+            self.assertEqual(self.warns(gate), [], gate)
+        res = validate_spec.validate_slide_spec_dict(self.spec(), 't', self.work)
+        self.assertIn('compile_fidelity', res['machine_checks'])
+
+    def test_inventory(self):
+        self.brief(lambda f: (self.unit(f, 'answer').update(critical=False), self.unit(f, 'range').update(text='Tuyến dài nhất chạy 140 km mỗi ngày.'),
+                              self.unit(f, 'battery').update(kind='caveat'), self.unit(f, 'drivers').update(source_location='source_report.md!Không có'),
+                              self.unit(f, 'cost_gate').pop('critical')))
+        w = self.warns('G1')
+        for part in ('no unit of `kind: answer`', "the text of 'range' is not in", "found 'caveat'", 'was not uniquely resolved', 'missing critical (true or false)'):
+            self.assertTrue(any(part in x for x in w), (part, w))
+        self.brief(lambda f: f.pop('decision_units'))
+        self.assertTrue(any('needs `decision_units[]`' in x for x in self.warns('G1')))
+
+    def test_entry(self):
+        self.brief(lambda f: f.update(entry='greenfield'))
+        self.assertTrue(any('without `entry: compile`' in x for x in self.warns('G1')))
+        self.assertEqual(self.warns('G2') + self.warns('G4'), [])
+        self.brief(lambda f: f.update(entry='restyle'))
+        self.assertTrue(any("found 'restyle'" in x for x in self.warns('G1')))
+
+    def test_a_deck_or_an_unread_format_is_named(self):
+        for name in ('old.pptx', 'report.docx'):
+            (self.work / 'inputs' / name).write_bytes(b'x')
+        self.brief(lambda f: (f['source_inputs'].append({'path': 'inputs/old.pptx', 'type': 'document', 'verified': True}),
+                              self.unit(f, 'range').update(source_location='report.docx!Khả năng vận hành')))
+        w = self.warns('G1')
+        self.assertEqual(len(w), 2, w)
+        self.assertTrue(any('old.pptx' in x and 'not supported' in x for x in w))
+        self.assertTrue(any('1 of 10 units' in x and 'by eye' in x for x in w))
+
+    def test_critical_unit_needs_a_slide_or_consent(self):
+        self.story(lambda f: f['unit_map'].remove(self.mapped(f, 'price_condition')))
+        w = self.warns('G2')
+        self.assertEqual(len(w), 1, w)
+        self.assertIn('price_condition', w[0])
+        self.story(lambda f: f['unit_map'].append({'unit': 'price_condition', 'omitted': True, 'reason': 'x'}))
+        self.assertTrue(any("consent" in x for x in self.warns('G2')))
+        self.story(lambda f: self.mapped(f, 'price_condition').update(owner_approved=True))
+        self.assertEqual(self.warns('G2'), [])
+        self.story(lambda f: (self.mapped(f, 'range').update(slides=[9]), f['unit_map'].append({'unit': 'nope', 'slides': [1]})))
+        w = self.warns('G2')
+        self.assertTrue(any('slide 9' in x for x in w) and any("'nope' is no unit" in x for x in w), w)
+
+    def test_correction_record(self):
+        self.story(lambda f: f['corrections'][0].update(affected_slides=[5]))
+        self.assertTrue(any('slide 3 carries a unit' in x for x in self.warns('G2')))
+        self.story(lambda f: (f['corrections'][0].update(old='5 tỷ đồng', affected_slides=[3]), f['corrections'][0].pop('evidence')))
+        w = self.warns('G2')
+        self.assertTrue(any('missing evidence' in x for x in w), w)
+        self.assertTrue(any("'5 tỷ đồng' is not in" in x for x in w), w)  # 1,5 tỷ đồng does not hold "5 tỷ đồng"
+
+    def test_numbers_are_kept(self):
+        self.story(lambda f: f.pop('corrections'))  # a change nobody logged
+        w = self.warns('G4')
+        self.assertEqual(len(w), 1, w)
+        self.assertIn("'saving'", w[0])
+        self.assertIn('1,5', w[0])
+
+    def test_stale_value_in_a_title(self):
+        spec = self.spec()
+        title = self.slide(spec, 3)['word_jobs']['takeaway_title']
+        title['text'] = title['text'].replace('1,2', '1,5')
+        self.assertTrue(any('still states 1,5' in x for x in self.warns('G4', spec)))
+
+    def test_hedge_is_kept(self):
+        spec = self.spec()
+        self.slide(spec, 3)['word_jobs']['reading_note'] = 'Chi phí thay pin sau năm thứ bảy chưa tính vào biểu đồ.'
+        w = self.warns('G4', spec)
+        self.assertEqual(len(w), 1, w)
+        self.assertIn("'battery'", w[0])
+
+    def test_rounded_number_stays_rounded(self):
+        self.brief(lambda f: self.unit(f, 'range').update(text='Tuyến dài nhất chạy xấp xỉ 132 km mỗi ngày.'))
+        w = self.warns('G4')
+        self.assertEqual(len(w), 1, w)
+        self.assertIn('states it as exact', w[0])
+        spec = self.spec()
+        self.slide(spec, 2)['word_jobs']['annotations'][0]['text'] = 'Tuyến dài nhất là Thủ Đức với xấp xỉ 132 km mỗi ngày.'
+        self.assertEqual(self.warns('G4', spec), [])
+
+    def test_stamp_needs_an_approved_artifact(self):
+        """Run 5: a G2 stamp went onto a draft after a shell error."""
+        path = self.work / 'artifacts/storyline.md'
+        self.story(lambda f: f.update(checkpoint_g2_status='draft'))
+        with self.assertRaises(ValueError):
+            validate_spec.stamp_approval(path, 'G2', 'Owner')
+        import deckctl
+        self.assertEqual(deckctl.cmd_stamp(path, 'G2', 'Owner'), 1)
+        self.story(lambda f: f.update(checkpoint_g2_status='approved'))
+        validate_spec.stamp_approval(path, 'G2', 'Owner')
+
+    def test_malformed_fields_do_not_crash(self):
+        self.story(lambda f: (self.mapped(f, 'range').update(slides=2), f.update(corrections={'old': 'x'})))
+        self.assertTrue(any('`corrections` must be a list' in x for x in self.warns('G2')))
+        self.warns('G4')
+        self.story(lambda f: f.update(corrections=5))
+        self.warns('G4')
+        self.story(lambda f: f.update(unit_map='none', corrections=[None, 'x']))
+        self.warns('G4')
+        self.assertTrue(any('critical units with no slide' in x for x in self.warns('G2')))
+        self.brief(lambda f: f.update(decision_units=['x', {'id': 'a'}]))
+        for gate in ('G1', 'G2', 'G4'):
+            self.warns(gate)
+
+    def test_source_figures_keep_an_exhibit(self):
+        """Run 5 §5.7 (D-134): a unit the source shows in a figure is not left as text without the owner's reason."""
+        def figure_warns(spec=None):
+            return [w for w in self.warns('G4', spec) if 'D-134' in w]
+        self.brief(lambda f: [self.unit(f, n).update(source_figure=f'Hình {i}: {n}, cột') for i, n in enumerate(('price_condition', 'saving', 'cost_gate'), 1)])
+        self.assertEqual(self.warns('G1'), [])
+        self.assertEqual(figure_warns(), [])           # a chart, or a table, on a mapped slide
+        self.assertIn('compile_figures', validate_spec.validate_slide_spec_dict(self.spec(), 't', self.work)['machine_checks'])
+        self.brief(lambda f: self.unit(f, 'answer').update(source_figure='Hình 4: chi phí mỗi km theo tuyến, cột'))
+        w = figure_warns()
+        self.assertEqual(len(w), 1, w)
+        self.assertIn("decision_units 'answer'", w[0])
+        self.assertIn('Hình 4', w[0])
+        spec = self.spec()
+        self.slide(spec, 5)['claim_evidence_contract']['source_figure_dropped'] = 'Chủ dự án không có số liệu của Hình 4.'
+        self.assertEqual(figure_warns(spec), [])
+        self.story(lambda f: self.mapped(f, 'answer').update(slides=[9]))   # no such slide: the fidelity check names it
+        self.assertEqual(figure_warns(), [])
+        self.brief(lambda f: self.unit(f, 'answer').update(source_figure=['Hình 4']))
+        self.assertTrue(any('`source_figure` names the source' in x for x in self.warns('G1')))
+        self.brief(lambda f: self.unit(f, 'answer').update(source_figure=' '))
+        self.assertTrue(any('`source_figure` names the source' in x for x in self.warns('G1')))
+
+
+class CompileEn(CompileWorkspace, unittest.TestCase):
+    """D-131 in English: the coffee benchmark with a finished analysis beside it."""
+    RUN = ROOT / '50_evals/runs/bench_en_coffee_two_tier'
+    SOURCE = '# Review\n\n## Answer\n\nFilling 22 roles and refreshing two drinks may recover **$2.4M** of sales.\n\n## Staffing\n\nStores end the year 25 baristas short.\n'
+
+    def setUp(self):
+        super().setUp()
+        (self.work / 'inputs/analysis.md').write_text(self.SOURCE, encoding='utf-8')
+        self.brief(lambda f: f.update(entry='compile', decision_units=[
+            {'id': 'answer', 'kind': 'answer', 'critical': True, 'source_location': 'analysis.md!Answer',
+             'text': 'Filling 22 roles and refreshing two drinks may recover $2.4M of sales.'},
+            {'id': 'gap', 'kind': 'claim', 'critical': True, 'source_location': 'analysis.md!Staffing', 'text': 'Stores end the year 25 baristas short.'}]))
+        self.story(lambda f: f.update(unit_map=[{'unit': 'answer', 'slides': [4]}, {'unit': 'gap', 'slides': [3]}], corrections=[
+            {'location': 'analysis.md!Staffing', 'old': '25 baristas', 'new': '22 baristas', 'evidence': 'roles.csv: 420 - 398 = 22', 'affected_slides': [3]}]))
+
+    def hedge_title(self):
+        path = self.work / 'artifacts/storyline.md'
+        path.write_text(path.read_text(encoding='utf-8').replace('to recover $2.4M', 'that may recover $2.4M'), encoding='utf-8')
+        spec = self.spec()
+        title = self.slide(spec, 4)['word_jobs']['takeaway_title']
+        title['text'] = title['text'].replace('to recover $2.4M', 'that may recover $2.4M')
+        return spec
+
+    def test_hedged_answer(self):
+        self.assertEqual(self.warns('G1'), [])
+        self.assertTrue(any('hedges its answer' in x for x in self.warns('G2')))
+        self.assertTrue(any("'answer'" in x and 'uncertainty' in x for x in self.warns('G4')))
+        spec = self.hedge_title()
+        self.assertEqual(self.warns('G2'), [])
+        self.assertEqual(self.warns('G4', spec), [])
+
+    def test_numbers_are_kept(self):
+        spec = self.hedge_title()
+        self.story(lambda f: f.pop('corrections'))
+        w = self.warns('G4', spec)
+        self.assertEqual(len(w), 1, w)
+        self.assertIn("'gap'", w[0])
+        self.assertIn('25', w[0])
+
+
+class CompileText(unittest.TestCase):
+    """The word and number rules behind the PRIN-AI-005 checks."""
+
+    def test_hedges(self):
+        for text in ('Sales may fall', 'It is unclear why', 'between 40 and 60 stores', 'a range of 3 to 5', 'Chi phí có thể tăng', 'khoảng 40 xe', 'chưa rõ'):
+            self.assertTrue(validate_spec.has_hedge(text), text)
+        for text in ('Sales fell in May 2026', 'From January to May', 'trips between stores', 'the driving range is 160 km', 'khoảng cách hai kho', 'Sales fell'):
+            self.assertFalse(validate_spec.has_hedge(text), text)
+
+    def test_finished_analysis_hedges(self):
+        """D-132: sentences from the run 4 poster (ANU Poll 58) and their Vietnamese counterparts."""
+        kinds = validate_spec.hedge_kinds
+        for text, want in (
+            ('Renters appear somewhat more likely than mortgagors to be in stress.', {'claim'}),
+            ('Self-interest appears as a consistent renter premium: ≈ +17 pp.', {'claim', 'approx'}),
+            ('Support is high (around 50–70%) across parties.', {'approx'}),
+            ('In the lowest quintile, around half are in stress.', {'approx'}),
+            ('Greens vs Coalition ≈ +20 pp (95% CI ~11–28).', {'approx'}),
+            ('Policies that may slow future price growth are politically sensitive.', {'claim'}),
+            ('The data suggests a weaker link among owners.', {'claim'}),
+            ('Chi phí có vẻ cao hơn ở tuyến dài.', {'claim'}),
+            ('Tiết kiệm xấp xỉ 1,2 tỷ đồng mỗi năm.', {'approx'}),
+            ('Gần một nửa số hộ thuê nhà gặp khó khăn.', {'approx'}),
+            ('Renters are more likely to be in stress than mortgagors.', set()),
+            ('Views of Australians about housing in January 2024.', set()),
+            ('Stores around the country lost sales.', set()),
+            ('Khoảng cách giữa hai kho là 12 km.', set()),
+            ('Xe chạy gần kho trung tâm.', set()),
+        ):
+            self.assertEqual(kinds(text), want, text)
+
+    def test_rounded_source_matches_a_precise_slide(self):
+        """Run 5: the poster rounds 38.3 to 38 and 57.8 to 58; the slide shows the table's value."""
+        def slide(text):
+            return {'word_jobs': {'annotations': [{'text': text}]}}
+        shows = validate_spec.slide_shows_token
+        self.assertTrue(shows(slide('Q2 renters 38.3'), '38', 'en'))
+        self.assertTrue(shows(slide('Q1 renters 57.8'), '58', 'en'))
+        self.assertTrue(shows(slide('Tiết kiệm 1,24 tỷ'), '1,2', 'vi'))
+        self.assertFalse(shows(slide('Q2 renters 38.7'), '38', 'en'))
+        self.assertFalse(shows(slide('Tiết kiệm 1,26 tỷ'), '1,2', 'vi'))
+
+    def test_non_significance_is_uncertainty_on_the_slide(self):
+        """Run 4 and run 5: 'appear somewhat more likely, but not significant' is kept by a slide that says not significant."""
+        brief = {'decision_units': [{'id': 'gap', 'kind': 'condition', 'critical': True,
+                                     'text': 'Renters appear somewhat more likely than mortgagors to be in stress, but the gap is not significant.'}]}
+        story = {'unit_map': [{'unit': 'gap', 'slides': [1]}]}
+        for text, warns in (('The renter gap is not statistically significant.', 0), ('Renters vs mortgagors: +2 pp, n.s.', 0),
+                            ('Chênh lệch không có ý nghĩa thống kê.', 0), ('Renters and mortgagors face similar stress.', 1)):
+            slides = [{'slide_number': 1, 'word_jobs': {'annotations': [{'text': text}]}}]
+            self.assertEqual(len(validate_spec.compile_fidelity_warnings(brief, story, slides, 'en')), warns, text)
+
+    def test_null_results_are_uncertainty_on_the_slide(self):
+        """Run 6 (D-140): 'crosses zero' and 'null' were not read as uncertainty; the opposite must still warn."""
+        says = validate_spec.states_non_significance
+        for text in ('Renter vs Mortgagor (+2.6 pp) crosses zero.', 'Its 95% interval includes zero.', 'Both estimates are null.', 'CI overlaps 0',
+                     'A null result for tenure', 'Null pairs cross 0 pp', 'There is no gap and the interval crosses zero',
+                     'Khoảng tin cậy 95% chứa 0', 'Khoảng tin cậy cắt mốc 0', 'KTC 95% đi qua số không'):
+            self.assertTrue(says(text), text)
+        for text in ('The interval does not cross zero.', "The gap doesn't include zero", 'No interval crosses zero', 'None of the gaps is null',
+                     'Every renter gap excludes zero', 'The axis includes zero', 'The result is not null', 'The contract is null and void',
+                     'We reject the null hypothesis', 'Support spans 0.5 to 0.9', 'It includes 0% loans', 'Khoảng tin cậy không chứa 0',
+                     'Chi phí không đổi'):
+            self.assertFalse(says(text), text)
+        brief = {'decision_units': [{'id': 'gap', 'kind': 'condition', 'critical': True, 'text': 'Renters appear somewhat more likely to be in stress.'}]}
+        story = {'unit_map': [{'unit': 'gap', 'slides': [1]}]}
+        for text, warns in (('Renter vs Mortgagor crosses zero.', 0), ('The renter gap does not cross zero.', 1)):
+            slides = [{'slide_number': 1, 'word_jobs': {'annotations': [{'text': text}]}}]
+            self.assertEqual(len(validate_spec.compile_fidelity_warnings(brief, story, slides, 'en')), warns, text)
+        self.assertEqual(validate_spec.hedge_kinds('The interval crosses zero.'), set())
+
+    def test_quantities(self):
+        for text, want in (('Q3 2026: 1,5 tỷ, 3 options, 8%', ['1,5', '8']), ('12:00 ngày 01/03/2027, 40 đơn', ['40']), ('$2.4M from 22 roles', ['2.4', '22'])):
+            self.assertEqual(validate_spec.unit_quantities(text), want, text)
+
+    def test_whole_numbers_only(self):
+        self.assertFalse(validate_spec.text_holds('tiết kiệm 1,5 tỷ', '5 tỷ'))
+        self.assertEqual(validate_spec.whole_part_re('5 tỷ').sub('6 tỷ', '1,5 tỷ và 5 tỷ.'), '1,5 tỷ và 6 tỷ.')
+
+    def test_source_number_styles(self):
+        def slide(text):
+            return {'word_jobs': {'annotations': [{'text': text}]}}
+        shows = validate_spec.slide_shows_token
+        self.assertTrue(shows(slide('Save 1.2 billion'), '1,2', 'en'))   # a Vietnamese source, an English deck
+        self.assertFalse(shows(slide('Save 12 billion'), '1,2', 'en'))
+        self.assertTrue(shows(slide('Giá 4.000 đồng'), '4.000', 'vi'))
+        self.assertTrue(shows(slide('Giá 4.000 đồng'), '4,000', 'vi'))
 
 
 class PanelFindings(CoffeeWorkspace, unittest.TestCase):
@@ -3733,6 +4778,25 @@ class EditorialDesignChecks(unittest.TestCase):
         import design_qa
         self.assertFalse([w for w in design_qa.design_findings(deck, spec)[1] if 'type family' in w])
 
+    def test_deck_digest(self):
+        """D-146: a deck stays current when only the review results change; a pre-D-146 deck matches on the whole spec."""
+        from spec_digest import deck_digest, deck_matches_spec, spec_sha256
+        built, legacy = deck_digest(self.spec), spec_sha256(self.spec)
+        self.assertTrue(deck_matches_spec(legacy, self.spec))
+        reviewed = copy.deepcopy(self.spec)
+        reviewed['g4_review_audit'] = {'human_g4': {'decision': 'accepted'}}
+        reviewed['slides'][0]['claim_evidence_contract']['rendered_png_qa'] = {'zero_text_overlap_or_clipping': False}
+        self.assertTrue(deck_matches_spec(built, reviewed))
+        self.assertFalse(deck_matches_spec(legacy, reviewed))
+        for edit in (lambda s: s['slides'][0]['word_jobs']['takeaway_title'].update(text='Changed.'),
+                     lambda s: s['slides'][0].update(finish={'chart_height_in': 4.5}),
+                     lambda s: s['deck_meta'].update(deck_title='Changed')):
+            spec = copy.deepcopy(self.spec)
+            edit(spec)
+            self.assertFalse(deck_matches_spec(built, spec))
+        for unknown in (None, ''):
+            self.assertFalse(deck_matches_spec(unknown, self.spec))
+
     def test_content_digest(self):
         from spec_digest import content_digest
         base = content_digest(self.spec)
@@ -4019,6 +5083,655 @@ class TextBounds(unittest.TestCase):
         self.assertTrue(any('[TB1' in m and 'pai:takeaway_title' in m for m in errors), errors)
 
 
+class NegativeBarLabels(CoffeeWorkspace, unittest.TestCase):
+    """D-137 (run 6): PowerPoint mirrors a label's offset on a negative clustered bar, LibreOffice does not."""
+
+    def deck(self, family='horizontal_bar_chart'):
+        from pptx_renderer import compile_pptx
+        spec = self.spec()
+        slide = spec['slides'][1]
+        panel = slide['visual_spec']['panels'][0]
+        panel['chart_family'] = family
+        panel['series'][0]['direct_label_placement'] = 'bar_end'
+        dps = panel['series'][0]['data_points']
+        for dp in dps:
+            dp.update(ci_low=dp['value'] - 3, ci_high=dp['value'] + 3)
+        self.assertTrue(any(dp['value'] < 0 for dp in dps) and any(dp['value'] > 0 for dp in dps))
+        return compile_pptx(spec, self.work / f'{family}.pptx')
+
+    def offsets(self, path, axis):
+        """(value, offset) of the whisker labels of the first chart with both signs."""
+        import render_qa_pngs
+        from pptx import Presentation
+        for charts in render_qa_pngs.charts_by_slide(Presentation(str(path))).values():
+            for chart in charts:
+                values, labels = render_qa_pngs._series_parts(chart.plots[0].series[0]._element)
+                found = [(values[i], float(x.get('val'))) for i, d in sorted(labels.items())
+                         for x in d.xpath(f'./c:layout/c:manualLayout/c:{axis}') if float(x.get('val'))]
+                if any(v < 0 for v, _ in found) and any(v > 0 for v, _ in found):
+                    return found
+        self.fail('no chart with offset labels on both signs')
+
+    def test_offset_is_written_for_powerpoint_and_turned_for_libreoffice(self):
+        import render_qa_pngs
+        for family, axis, outward in (('horizontal_bar_chart', 'x', 1), ('vertical_bar_chart', 'y', -1)):
+            path = self.deck(family)
+            before = file_sha256(path)
+            self.assertTrue(all(o * outward > 0 for _, o in self.offsets(path, axis)))  # PowerPoint mirrors the negative ones
+            out = self.work / f'lo_{axis}'
+            out.mkdir()
+            copy_ = render_qa_pngs.libreoffice_copy(path, out)
+            self.assertNotEqual(copy_, path)
+            self.assertEqual(copy_.name, path.name)  # the PDF keeps the deck's name
+            self.assertEqual(file_sha256(path), before)
+            self.assertTrue(all(o * outward * v > 0 for v, o in self.offsets(copy_, axis)))
+
+    def test_deck_without_negative_offsets_is_not_copied(self):
+        import render_qa_pngs
+        path = ROOT / '50_evals/runs/bench_en_software_1plus4/output/presentation.pptx'
+        self.assertEqual(render_qa_pngs.libreoffice_copy(path, self.work), path)
+
+    def label(self, **over):
+        # run 6 slide 2, "Income Q5 vs Q3", as PowerPoint measured it after the fix
+        item = {'slide_number': 2, 'text': '-13.9', 'value': -13.9, 'horizontal': True, 'whisker': 5.3,
+                'label': [191.5, 228.7, 52.8, 22.6], 'bar': [275.6, 236.9, 64.0, 14.2]}
+        item.update(over)
+        return item
+
+    def test_tb6_label_on_its_bar(self):
+        import text_bounds_qa
+        up = dict(value=10.0, horizontal=False, whisker=2.0, bar=[100.0, 200.0, 30.0, 100.0])
+        down = dict(up, value=-10.0)
+        cases = ((self.label(), False), (self.label(label=[240.0, 228.7, 52.8, 22.6]), True), (self.label(whisker=0.0, label=[225.0, 228.7, 52.8, 22.6]), False),
+                 (self.label(**up, label=[95.0, 155.0, 40.0, 22.0]), False), (self.label(**up, label=[95.0, 178.0, 40.0, 22.0]), True),
+                 (self.label(**down, label=[95.0, 322.0, 40.0, 22.0]), False), (self.label(**down, label=[95.0, 290.0, 40.0, 22.0]), True))
+        for item, bad in cases:
+            b = {'slide_width_pt': 960.0, 'slide_height_pt': 540.0, 'frames': [], 'chart_labels': [item]}
+            self.assertEqual(any('[TB6' in m for _, m in text_bounds_qa.findings(b)['errors']), bad, item)
+            self.assertEqual(text_bounds_qa.clean_slides(b), {2: not bad})
+        unread = text_bounds_qa.findings({'frames': [], 'charts_not_measured': 2})
+        self.assertTrue(any('could not read' in m for _, m in unread['warnings']))
+
+    @unittest.skipUnless(sys.platform == 'win32', 'PowerPoint labels are read through Windows COM')
+    def test_powerpoint_puts_negative_labels_past_the_whisker(self):
+        import render_qa_pngs
+        import text_bounds_qa
+        if not render_qa_pngs.find_powerpoint():
+            self.skipTest('Microsoft PowerPoint is not installed')
+        for family in ('horizontal_bar_chart', 'vertical_bar_chart'):
+            path = self.deck(family)
+            for turned in (False, True):  # the copy for LibreOffice is the defect run 6 delivered
+                out = self.work / f'{family}_{turned}'
+                out.mkdir()
+                deck = render_qa_pngs.libreoffice_copy(path, out) if turned else path
+                render_qa_pngs.render_qa_pngs(deck, out / 'renders', renderer='powerpoint')
+                b = text_bounds_qa.load_bounds(out / 'renders', deck)
+                self.assertTrue(any(x['value'] < 0 for x in b['chart_labels']))
+                self.assertEqual(b['charts_not_measured'], 0)
+                self.assertEqual(any('[TB6' in m for _, m in text_bounds_qa.findings(b)['errors']), turned, (family, turned, b['chart_labels']))
+
+
+class CategoryLabelFit(CompileWorkspace, unittest.TestCase):
+    """D-139 (run 6): the first build stopped on category labels that `validate` had passed."""
+    RUN = ROOT / '50_evals/runs/bench_en_coffee_two_tier'
+    LONG = ['Coalition voters: Renter vs Mortgagor', 'Coalition voters: Renter vs Own-Outright', 'Greens voters: Renter vs Own-Outright',
+            'Labour voters: Renter vs Mortgagor', 'Labour voters: Renter vs Own-Outright', 'Labour voters: Mortgagor vs Own-Outright']
+
+    def deck(self, labels, family='dot_whisker_chart', panels=1):
+        """The first chart slide of the benchmark, redrawn with these categories."""
+        spec = self.spec()
+        slide = next(s for s in spec['slides'] if (s.get('visual_spec') or {}).get('panels'))
+        panel = slide['visual_spec']['panels'][0]
+        panel['chart_family'] = family
+        panel['x_axis']['categories'] = list(labels)
+        series = panel['series'][0]
+        series['data_points'] = [{**series['data_points'][0], 'category': c, 'value': 10.0 + i} for i, c in enumerate(labels)]
+        panel['series'] = [series]
+        slide['visual_spec']['panels'] = [{**copy.deepcopy(panel), 'panel_id': f'p{i}'} for i in range(panels)]
+        slide['layout_spec']['layout_type'] = 'one_sided_right_text' if panels == 1 else 'two_sided_paired_views'
+        slide['progressive_reveal'] = {'enabled': False}
+        spec['slides'], spec['appendix_slides'] = [slide], []
+        return spec
+
+    def found(self, spec):
+        res = validate_spec.validate_slide_spec_dict(spec, 't', self.work)
+        self.assertIn('category_label_fit', res['machine_checks'])
+        return [[m for m in res[k] if 'D-139' in m] for k in ('errors', 'warnings')]
+
+    def test_labels_that_stop_the_build_are_an_error_per_panel(self):
+        spec = self.deck([f'{c} in the survey of 2023' for c in self.LONG], panels=2)
+        errors, warnings = self.found(spec)
+        self.assertEqual((len(errors), warnings), (2, []), (errors, warnings))
+        self.assertIn("panel 'p0'", errors[0])
+        self.assertIn('horizontal_bar_chart', errors[0])
+        with self.assertRaisesRegex(ValueError, "slide '.+' panel 'p0': Category labels do not fit"):
+            pptx_renderer.compile_pptx(spec, self.work / 'output/x.pptx')
+
+    def test_hidden_labels_are_a_warning_and_the_build_still_warns(self):
+        spec = self.deck(['Renter vs Mortgagor', 'Renter vs Owner', 'Mortgagor vs Owner', 'Single parent', 'Couple with kids', 'Aged 65 and over',
+                          'Employed', 'Income Q1 vs Q3', 'Income Q5 vs Q3'], panels=2)
+        errors, warnings = self.found(spec)
+        self.assertEqual((errors, len(warnings)), ([], 2), (errors, warnings))
+        self.assertIn('are hidden', warnings[0])
+        self.assertIsNone(pptx_renderer.LABEL_FIT_LOG)
+        before = len(pptx_renderer.RENDER_WARNINGS)
+        with contextlib.redirect_stderr(io.StringIO()):
+            pptx_renderer.compile_pptx(spec, self.work / 'output/x.pptx')
+        self.assertTrue(any('are hidden' in w for w in pptx_renderer.RENDER_WARNINGS[before:]))
+
+    def test_labels_that_fit_and_horizontal_bars_are_quiet(self):
+        before = len(pptx_renderer.RENDER_WARNINGS)
+        self.assertEqual(self.found(self.deck(['Q1', 'Q2', 'Q3', 'Q4'])), [[], []])
+        self.assertEqual(self.found(self.deck(self.LONG, 'horizontal_bar_chart')), [[], []])
+        self.assertEqual(self.found(self.spec()), [[], []])
+        self.assertEqual(len(pptx_renderer.RENDER_WARNINGS), before)
+
+    def test_a_chart_that_cannot_be_drawn_is_said_not_hidden(self):
+        with patch.object(pptx_renderer, 'render_single_slide_state', side_effect=KeyError('boom')):
+            errors, warnings = self.found(self.spec())
+        self.assertEqual((errors, len(warnings)), ([], 1))
+        self.assertIn('were not checked', warnings[0])
+        self.assertIsNone(pptx_renderer.LABEL_FIT_LOG)
+
+
+class LedgerSignificance(unittest.TestCase):
+    """D-141 (run 6, F-03): tables with p-value or interval columns instead of stars."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix='pai_ledger_')
+        self.addCleanup(tmp.cleanup)
+        self.inputs = Path(tmp.name)
+
+    def ledger(self, table, significance, direction='positive', ref='t.csv!R2C2'):
+        (self.inputs / 't.csv').write_text(table, encoding='utf-8')
+        entry = {'question': 'q', 'variable': 'v', 'direction': direction, 'significance': significance, 'source_cell_ref': ref, 'reported_on': [1]}
+        return validate_spec.evidence_ledger_issues([entry], self.inputs)
+
+    def test_p_value_column(self):
+        head = 'contrast,estimate_pp,ci95_low_pp,ci95_high_pp,p_value\n'
+        for row, sig, errors, warnings in (
+            ('Q1 vs Q3,22.2,14.2,30.1,0.0', 'significant', 0, 0), ('Q1 vs Q3,22.2,14.2,30.1,0.0', 'not_significant', 1, 0),
+            ('Renter,2.6,-1.8,6.9,0.2444', 'not_significant', 0, 0), ('Renter,2.6,-1.8,6.9,0.2444', 'significant', 1, 0),
+            ('Greens,12.5,-0.9,25.9,0.067', 'significant', 0, 1), ('Greens,12.5,-0.9,25.9,0.067', 'not_significant', 0, 0),
+            ('Q1,22.2,14.2,30.1,<0.001', 'significant', 0, 0), ('Q1,22.2,14.2,30.1,<0.05', 'not_significant', 1, 0)):
+            e, w = self.ledger(head + row, sig)
+            self.assertEqual((len(e), len(w)), (errors, warnings), (row, sig, e, w))
+        e, _ = self.ledger(head + 'Q5 vs Q3,-13.9,-19.2,-8.6,0.0', 'significant')
+        self.assertIn("direction 'positive' disagrees", e[0])
+
+    def test_interval_can_refute_but_not_prove(self):
+        head = 'tenure,estimate_pct,ci95_low_pct,ci95_high_pct\n'
+        e, w = self.ledger(head + 'Renter,50.0,43.0,57.1', 'significant')
+        self.assertEqual((e, len(w)), ([], 1))
+        self.assertIn('not_tested', w[0])
+        self.assertEqual(self.ledger(head + 'Renter,50.0,43.0,57.1', 'not_tested'), ([], []))
+        self.assertEqual(len(self.ledger(head + 'Gap,2.6,-1.8,6.9', 'significant')[0]), 1)
+        self.assertEqual(self.ledger(head + 'Gap,2.6,-1.8,6.9', 'not_significant'), ([], []))
+        self.assertEqual(self.ledger('x,est,ci99_low,ci99_high\nGap,2.6,-0.1,5.3', 'significant')[0], [])
+
+    def test_columns_that_are_not_a_test(self):
+        for table in ('group,share,p\nRenter,50,0.4', 'year,Lower secondary,Upper secondary\n2020,-5,5', 'x,a,a_p_value,b\nq,1,0.5,2'):
+            e, w = self.ledger(table, 'significant')
+            self.assertEqual((e, len(w)), ([], 1), table)
+            self.assertIn('not machine-checked', w[0])
+        self.assertEqual(validate_spec.p_value_column(['term', 'estimate', 'p']), 2)
+        e, w = self.ledger('term,estimate,p_value\nRenter,2.6,0.2', 'significant', ref='t.csv!R2C3')  # the p-value itself is cited
+        self.assertEqual((e, len(w)), ([], 1))
+
+    def test_interval_headers(self):
+        for header in (['ci_low', 'ci_high'], ['ci95_lo_pp', 'ci95_hi_pp'], ['lb95', 'ub95'], ['lb95_pp', 'ub95_pp'], ['95% CI lower', '95% CI upper'],
+                       ['Lower', 'Upper'], ['lower_bound', 'upper_bound'], ['Lower 95% CI', 'Upper 95% CI']):
+            self.assertEqual(validate_spec.interval_columns(header), (0, 1), header)
+        for header in (['Lower secondary', 'Upper secondary'], ['a_ci_low', 'a_ci_high', 'b_ci_low', 'b_ci_high'], ['low', 'high']):
+            self.assertIsNone(validate_spec.interval_columns(header), header)
+        (self.inputs / 'm.csv').write_text('g,est,Lower CI or age 30-49,Upper CI or age 50-64\nRenter,5,1,9\n', encoding='utf-8')  # run 5's merged table
+        self.assertIn('Lower CI or age', validate_spec.source_interval_hint(validate_spec.SourceResolver(self.inputs), 'm.csv!R2C2'))
+
+    def test_focal_estimate_without_stars(self):
+        (self.inputs / 't.csv').write_text('term,estimate,p_value\nRenter,2.6,0.2444\nIncome,22.2,0.0\n', encoding='utf-8')
+        resolver = validate_spec.SourceResolver(self.inputs)
+        for row, kind, errors in ((2, 'model_estimate', 1), (3, 'model_estimate', 0), (2, 'observed', 0)):
+            point = {'category': 'x', 'value': 1, 'source_cell_ref': f't.csv!R{row}C2'}
+            panel = {'panel_id': 'p', 'chart_family': 'horizontal_bar_chart', 'metric_kind': kind, 'uncertainty_omitted_reason': 'r',
+                     'series': [{'series_name': 's', 'visual_role': 'focal_primary_tier1', 'data_points': [point]}]}
+            found, _ = validate_spec.research_panel_issues('s1', {'visual_spec': {'panels': [panel]}}, resolver, False)
+            self.assertEqual(len([x for x in found if 'D-119' in x]), errors, (row, kind, found))
+
+
+class EstimatesLeftOut(unittest.TestCase):
+    """D-142 (run 6, slide 6): the note said '3 minor nulls' were left out; seven were, five of them significant."""
+    TABLE = 'within,contrast,estimate_pp,ci95_low_pp,ci95_high_pp,p_value\n' + '\n'.join((
+        'Mortgagor,Greens vs Coalition,19.9,11.3,28.4,0.0', 'Mortgagor,Greens vs Labour,12.0,4.4,19.5,0.0019',
+        'Owner,Greens vs Coalition,14.0,4.5,23.5,0.0038', 'Owner,Greens vs Labour,-4.7,-13.5,4.1,0.2979', 'Owner,Labour vs Coalition,18.7,12.0,25.4,0.0'))
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix='pai_left_')
+        self.addCleanup(tmp.cleanup)
+        self.inputs = Path(tmp.name)
+
+    def slide(self, rows, name='s1', **contract):
+        points = [{'category': str(r), 'value': 1, 'source_cell_ref': f't.csv!R{r}C3'} for r in rows]
+        return {'slide_id': name, 'claim_evidence_contract': contract,
+                'visual_spec': {'panels': [{'panel_id': 'p', 'metric_kind': 'model_estimate', 'series': [{'data_points': points}]}]}}
+
+    def warns(self, *slides, table=None):
+        (self.inputs / 't.csv').write_text(table or self.TABLE, encoding='utf-8')
+        return validate_spec.estimates_left_out_warnings(list(slides), validate_spec.SourceResolver(self.inputs))
+
+    def test_significant_estimates_left_out_are_named_and_counted(self):
+        w = self.warns(self.slide([2, 4, 5]))
+        self.assertEqual(len(w), 1, w)
+        self.assertIn('2 estimates reach no slide and 2 of them are significant', w[0])
+        self.assertIn('Owner · Labour vs Coalition +18.7', w[0])
+        wrong = self.warns(self.slide([2, 4, 5], estimates_left_out={'count': 1, 'significant': 0, 'reason': 'minor nulls'}))
+        self.assertIn('records 1 left out, 0 of them significant, but the source table has 2 and 2', wrong[0])
+        self.assertEqual(self.warns(self.slide([2, 4, 5], estimates_left_out={'count': 2, 'significant': 2, 'reason': 'space'})), [])
+
+    def test_quiet_cases(self):
+        self.assertEqual(self.warns(self.slide([2, 3, 4, 5, 6])), [])
+        self.assertEqual(self.warns(self.slide([2, 3, 4, 6])), [])  # only a null is left out
+        self.assertEqual(self.warns(self.slide([2, 4])), [])  # a selection, not most of the table
+        table = {'slide_id': 's2', 'table_spec': {'rows': [{'cells': [{'source_cell_ref': 't.csv!R3C3'}, {'source_cell_ref': 't.csv!R6C3'}]}]}}
+        self.assertEqual(self.warns(self.slide([2, 4, 5]), table), [])  # an appendix table shows the rest
+        levels = 'within,x,estimate_pct,ci95_low_pct,ci95_high_pct\n' + '\n'.join(f'a,{i},50,40,60' for i in range(5))
+        self.assertEqual(self.warns(self.slide([2, 4, 5]), table=levels), [])
+
+    def test_contract_accepts_the_field(self):
+        spec = yaml.safe_load((ROOT / '50_evals/runs/bench_en_coffee_two_tier/artifacts/slide_spec.yaml').read_text(encoding='utf-8'))
+        spec['slides'][1]['claim_evidence_contract']['estimates_left_out'] = {'count': 0, 'significant': 0, 'reason': 'none'}
+        res = validate_spec.validate_slide_spec_dict(spec, 't', ROOT / '50_evals/runs/bench_en_coffee_two_tier')
+        self.assertEqual([m for m in res['errors'] + res['warnings'] if 'estimates_left_out' in m], [])
+
+
+class AnnotationOrder(CoffeeWorkspace, unittest.TestCase):
+    """D-142 (run 6, slide 3): the renter card stood under the Mortgagor panel because the spec listed it first."""
+
+    def slide(self, layout, panels, targets, marker=None):
+        anns = [{'text': f'note {t}', 'target_panel_id': t, **({'marker': marker} if marker else {})} for t in targets]
+        return {'layout_spec': {'layout_type': layout}, 'visual_spec': {'panels': panels}, 'word_jobs': {'annotations': anns}}
+
+    def order(self, slide):
+        chart_marks.order_annotations(slide)
+        return [a['target_panel_id'] for a in slide['word_jobs']['annotations']]
+
+    def test_order_follows_the_panels(self):
+        two = [{'panel_id': 'a'}, {'panel_id': 'b'}]
+        self.assertEqual(self.order(self.slide('two_sided_paired_views', two, ['b', 'a'])), ['a', 'b'])
+        grid = [{'panel_id': 'a', 'grid_position': {'row': 1, 'col': 2}}, {'panel_id': 'b', 'grid_position': {'row': 1, 'col': 1}}]
+        self.assertEqual(self.order(self.slide('small_multiples_grid', grid, ['a', 'b'])), ['b', 'a'])
+        self.assertEqual(self.order(self.slide('two_sided_paired_views', two, ['b', 'other'])), ['b', 'other'])
+        self.assertEqual(self.order(self.slide('two_sided_paired_views', two, ['b', 'a'], marker=1)), ['b', 'a'])
+        self.assertEqual(self.order(self.slide('one_sided_right_text', two, ['b', 'a'])), ['b', 'a'])
+
+    def test_cards_stand_under_their_panels(self):
+        spec = self.spec()
+        slide = next(s for s in spec['slides'] if len((s.get('visual_spec') or {}).get('panels') or []) == 2)
+        panels = [p['panel_id'] for p in slide['visual_spec']['panels']]
+        long = ' with enough further words in the sentence to keep it on a card and off the chart itself.'
+        slide['word_jobs']['annotations'] = [{'text': n + long, 'target_panel_id': p, 'anchor_data_point': '-', 'color_tie_spans': []}
+                                             for n, p in (('Right note', panels[1]), ('Left note', panels[0]))]
+        slide['progressive_reveal'] = {'enabled': False}
+        spec['slides'], spec['appendix_slides'] = [slide], []
+        before = copy.deepcopy(spec)
+        out = pptx_renderer.compile_pptx(spec, self.work / 'output/x.pptx')
+        self.assertEqual(spec, before)
+        left = {w: sh.left for sh in content_slides(out)[0].shapes if sh.has_text_frame for w in ('Left', 'Right') if sh.text_frame.text.startswith(f'{w} note')}
+        self.assertLess(left['Left'], left['Right'])
+        html = html_renderer.compile_html(spec, self.work / 'output/x.html').read_text(encoding='utf-8')
+        body = html[html.index('<body'):]
+        self.assertLess(body.index('Left note'), body.index('Right note'))
+
+
+class ApprovedPlanRows(CompileWorkspace):
+    """Edits to one row of the G3 table."""
+    RUN = ROOT / '50_evals/runs/bench_vi_xe_dien_compile'
+
+    def plan_row(self, n, old, new):
+        path = self.work / 'artifacts/storyline.md'
+        lines = path.read_text(encoding='utf-8').split('\n')
+        start = next(i for i, x in enumerate(lines) if validate_spec.G3_SECTION_RE.match(x))
+        i = next(i for i in range(start, len(lines)) if lines[i].startswith(f'| **{n}** |'))
+        self.assertIn(old, lines[i])
+        lines[i] = lines[i].replace(old, new)
+        path.write_text('\n'.join(lines), encoding='utf-8')
+
+
+class ApprovedPlan(ApprovedPlanRows, unittest.TestCase):
+    """D-138 (run 6): slides changed chart, title and amount of data after the owner approved G3."""
+
+    def drift(self, spec=None):
+        res = validate_spec.validate_slide_spec_dict(spec or self.spec(), 't', self.work)
+        self.assertEqual([e for e in res['errors'] if 'D-138' in e], [])
+        return [w for w in res['warnings'] if 'D-138' in w]
+
+    def test_approved_plan_kept_is_quiet(self):
+        self.assertEqual(self.drift(), [])
+        self.assertIn('approved_plan', validate_spec.validate_slide_spec_dict(self.spec(), 't', self.work)['machine_checks'])
+
+    def test_title_family_layout_and_values(self):
+        spec = self.spec()
+        self.slide(spec, 1)['word_jobs']['takeaway_title']['text'] = 'Nhiên liệu chiếm 2,1 tỷ đồng mỗi năm.'
+        w = self.drift(spec)
+        self.assertEqual(len(w), 1, w)
+        self.assertIn("the title was 'Nhiên liệu là khoản lớn nhất", w[0])
+        self.plan_row(2, '**Biểu đồ thanh ngang', '`dot_plot`, `values: 99` **Biểu đồ thanh ngang')
+        w = self.drift()
+        self.assertEqual(len(w), 1, w)
+        self.assertIn('the chart was dot_plot, not horizontal_bar_chart', w[0])
+        self.assertIn('had 99 values', w[0])
+        spec = self.spec()
+        self.slide(spec, 2)['claim_evidence_contract']['plan_change'] = 'Đổi sang thanh ngang; chủ dự án: "đồng ý".'
+        self.assertEqual(self.drift(spec), [])
+        spec = self.spec()
+        self.slide(spec, 5)['layout_spec']['layout_type'] = 'executive_summary'
+        self.assertTrue(any('the layout was statement_or_transition' in x for x in self.drift(spec)))
+
+    def test_unselected_options_and_prose_do_not_count(self):
+        self.plan_row(2, '(`Rejected`)', '(`Rejected`, `dot_plot`)')
+        self.plan_row(2, '*Shows:*', 'not a dot_plot; *Shows:*')
+        self.assertEqual(self.drift(), [])
+
+    def test_nothing_before_approval_or_without_a_table(self):
+        spec = self.spec()
+        self.slide(spec, 1)['word_jobs']['takeaway_title']['text'] = 'Nhiên liệu chiếm 2,1 tỷ đồng mỗi năm.'
+        self.story(lambda f: f.update(checkpoint_g3_status='draft'))
+        self.assertEqual(self.drift(spec), [])
+        self.assertEqual(validate_spec.approved_plan('# No section 5\n'), {})
+
+
+class NothingAddedByTheBuild(CoffeeWorkspace, unittest.TestCase):
+    """D-143 (run 7): the HTML invented a heading, an axis grew without a word, and two cards left a column empty."""
+
+    def statement(self, steps, callout=None, **jobs):
+        spec = self.spec()
+        slide = spec['slides'][0]
+        for k in ('visual_spec', 'table_spec', 'diagram_spec'):
+            slide.pop(k, None)
+        slide['layout_spec'] = {'layout_type': 'statement_or_transition', 'emphasis': 'standard'}
+        slide['progressive_reveal'] = {'enabled': False}
+        slide['word_jobs'] = {'takeaway_title': slide['word_jobs']['takeaway_title'], 'source_footnote': 'Source: survey.', **jobs,
+                              'implementation_steps': [{'title': f'Step {i}', 'description': f'Body of step {i}.'} for i in range(steps)]}
+        if callout:
+            slide['word_jobs']['recommendation_callout'] = {'text': callout}
+        spec['slides'], spec['appendix_slides'] = [slide], []
+        return spec
+
+    def body(self, spec):
+        html = html_renderer.compile_html(spec, self.work / 'output/x.html').read_text(encoding='utf-8')
+        return html[html.index('<body'):]
+
+    def test_no_heading_without_a_callout(self):
+        for steps in (2, 3):
+            body = self.body(self.statement(steps))
+            self.assertNotIn('PRIMARY ACTION', body)
+            self.assertNotIn('class="hero-action-box"', body)
+            self.assertIn(f'repeat({steps}, 1fr)', body)
+            self.assertIn(f'Body of step {steps - 1}.', body)
+        self.assertIn('PRIMARY ACTION REQUESTED TODAY', self.body(self.statement(3, 'Approve the pilot.')))
+
+    def test_two_cards_fill_the_width(self):
+        columns = pptx_renderer.statement_columns
+        jobs = lambda *a, **k: self.statement(*a, **k)['slides'][0]['word_jobs']  # noqa: E731
+        self.assertEqual([columns(jobs(n, 'Text.')) for n in (0, 1, 2, 3, 4)], [(3, 2), (3, 2), (2, 2), (3, 2), (4, 3)])
+        self.assertEqual(columns(jobs(2, 'Text.', side_image={'path': 'x.png'})), (3, 2))
+        self.assertEqual([columns(jobs(n)) for n in (1, 2, 3)], [(1, 1), (2, 2), (3, 3)])
+        out = pptx_renderer.compile_pptx(self.statement(2, 'Approve the pilot.'), self.work / 'output/x.pptx')
+        box = {w: sh for sh in content_slides(out)[0].shapes if sh.has_text_frame for w in ('Approve', 'Step 0', 'Step 1') if w in sh.text_frame.text}
+        self.assertAlmostEqual(box['Approve'].width, box['Step 1'].left + box['Step 1'].width - box['Step 0'].left, delta=20)
+        self.assertIn('grid-column: 1 / span 2', self.body(self.statement(2, 'Approve the pilot.')))
+
+    def bars(self, suffix, **axis):
+        spec = self.spec()
+        slide = next(s for s in spec['slides'] if (s.get('visual_spec') or {}).get('panels'))
+        panel = {**slide['visual_spec']['panels'][0], 'panel_id': 'p0', 'chart_family': 'horizontal_bar_chart'}
+        point = panel['series'][0]['data_points'][0]
+        panel['x_axis'] = {**panel['x_axis'], 'categories': ['Greens', 'Labour', 'Coalition']}
+        panel['y_axis'] = {**panel['y_axis'], **axis}
+        panel['series'] = [{**panel['series'][0], 'direct_label_placement': 'bar_end', 'data_points': [
+            {**point, 'category': c, 'value': v, 'formatted_label': f'{v:+g}{suffix}', 'ci_low': v - 8, 'ci_high': v + 8}
+            for c, v in (('Greens', 19.9), ('Labour', -4.7), ('Coalition', -13.9))]}]
+        slide['visual_spec']['panels'] = [panel, {**copy.deepcopy(panel), 'panel_id': 'p1'}]
+        slide['layout_spec']['layout_type'] = 'two_sided_paired_views'
+        slide['progressive_reveal'] = {'enabled': False}
+        spec['slides'], spec['appendix_slides'] = [slide], []
+        return spec
+
+    def test_a_stretched_axis_is_reported_before_and_by_the_build(self):
+        def stretched(spec):
+            return [m for m in validate_spec.validate_slide_spec_dict(spec, 't', self.work)['warnings'] if 'D-143' in m]
+        long = self.bars(' (not statistically significant)', min=-30, max=45)
+        w = stretched(long)
+        self.assertEqual({p for p in ('p0', 'p1') for m in w if p in m}, {'p0', 'p1'}, w)
+        self.assertIn('stretch', ' '.join(w))
+        self.assertEqual(stretched(self.bars('', min=-60, max=40)), [])
+        pptx_renderer.AXIS_NOTES.clear()
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            out = pptx_renderer.compile_pptx(long, self.work / 'output/x.pptx')
+        self.assertIn('stretch the value axis', err.getvalue())
+        chart = next(sh.chart for sh in content_slides(out)[0].shapes if sh.has_chart)
+        drawn = f'{chart.value_axis.minimum_scale:g} to {chart.value_axis.maximum_scale:g} (spec: -30 to 45)'
+        notes = {k[2]: v for k, v in pptx_renderer.AXIS_NOTES.items() if k[0] == 'pptx'}
+        self.assertEqual(notes, {'p0': drawn, 'p1': drawn})
+        pptx_renderer.AXIS_NOTES.clear()
+        pptx_renderer.compile_pptx(self.bars('', min=-60, max=40), self.work / 'output/x.pptx')
+        self.assertEqual(pptx_renderer.AXIS_NOTES, {})
+
+
+class RunSevenWarnings(unittest.TestCase):
+    """D-143 (run 7): nine of the ten warnings left on the corrected deck were false, and dropped cards raised none."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix='pai_run7_')
+        self.inputs = Path(self.tmp.name) / 'inputs'
+        (self.inputs / 'tables').mkdir(parents=True)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def note(self, text):
+        return {'slide_number': 1, 'slide_id': 's1', 'word_jobs': {'annotations': [{'text': text}]}}
+
+    def test_decades_and_rounded_ranges(self):
+        tokens = validate_spec.unit_quantities
+        self.assertEqual(tokens('lower than those in their 30s–40s'), [])
+        self.assertEqual(tokens('adults aged 30s to 40s face 12% risk'), ['12'])
+        self.assertEqual(tokens('a wait of 40s for 30% of calls'), ['40', '30'])
+        self.assertEqual(validate_spec.approx_tokens('high (around 50–70%), about 46%, ≈ +17 pp'), {'50', '70', '46', '17'})
+        self.assertEqual(validate_spec.approx_tokens('khoảng 40 đến 60 xe, đúng 12 xe'), {'40', '60'})
+
+        def warns(source, shown):
+            brief = {'decision_units': [{'id': 'u', 'kind': 'claim', 'critical': True, 'text': source}]}
+            return validate_spec.compile_fidelity_warnings(brief, {'unit_map': [{'unit': 'u', 'slides': [1]}]}, [self.note(shown)], 'en')
+        self.assertEqual(warns('Support is high (around 50–70%).', 'Coalition owners 52.5%, Labour renters 71.0%'), [])
+        self.assertEqual(len(warns('Support is high (around 50–70%).', 'Coalition owners 52.5%, Labour renters 81.0%')), 2)  # 70 is gone, 50 stands alone
+        self.assertEqual(len(warns('Support reaches 70%.', 'Labour renters 71.0%')), 1)  # the source did not round
+        self.assertIn('states it as exact', warns('Support is around 70%.', 'Support is 70%')[0])
+
+    def test_shares_are_traced_to_the_cited_table(self):
+        (self.inputs / 'tables/t1.csv').write_text('group,share\nMortgagor,32.1\nRenter,0.2964\n', encoding='utf-8')
+        (self.inputs / 'tables/other.csv').write_text('group,share\nOwner,28.6\n', encoding='utf-8')
+        resolver = validate_spec.SourceResolver(self.inputs)
+        numbers = validate_spec.cited_table_numbers({'word_jobs': {'source_footnote': 'Source: survey; t1.csv.'}}, resolver)
+        held = lambda phrase, lang='en': validate_spec.in_cited_table(phrase, numbers, lang)  # noqa: E731
+        self.assertTrue(held('32.1%') and held('29.6%') and held('32,1%', 'vi'))
+        for phrase in ('32.4%', '28.6%', '32%', 'a third'):  # wrong, in an uncited table, too coarse to trace, no figure
+            self.assertFalse(held(phrase), phrase)
+        self.assertEqual(validate_spec.cited_table_numbers({'word_jobs': {'source_footnote': 'Source: survey.'}}, resolver), [])
+        refs = {'table_spec': {'rows': [{'source_cell_ref': 'tables/other.csv!R2C2'}]}}
+        self.assertIn(28.6, validate_spec.cited_table_numbers(refs, resolver))
+
+    def test_a_recorded_omission_is_recounted_for_a_selection_too(self):
+        rows = ['term,estimate,p'] + [f't{i},{i + 1}.5,{0.01 if i < 4 else 0.4}' for i in range(10)]
+        (self.inputs / 'm.csv').write_text('\n'.join(rows) + '\n', encoding='utf-8')
+
+        def warns(said):
+            slide = {'slide_id': 's1', 'claim_evidence_contract': {'estimates_left_out': said} if said else {}, 'visual_spec': {'panels': [
+                {'metric_kind': 'model_estimate', 'series': [{'data_points': [{'source_cell_ref': f'm.csv!R{r}C2'} for r in (2, 3, 4)]}]}]}}
+            return validate_spec.estimates_left_out_warnings([slide], validate_spec.SourceResolver(self.inputs))
+        self.assertEqual(warns({'count': 7, 'significant': 1, 'reason': 'space'}), [])
+        self.assertIn('has 7 and 1', warns({'count': 7, 'significant': 0, 'reason': 'space'})[0])
+        self.assertEqual(warns(None), [])
+
+    def test_cards_of_the_approved_plan(self):
+        body = ('## 5. Checkpoint G3\n\n| Slide # | Final `Takeaway Title` | Selected Option & Layout |\n|---|---|---|\n'
+                '| 8 | **Engage.** | `statement_or_transition`, `cards: 2` |\n| 9 | **Method.** | `data_table`, `values: 1` |\n')
+        slide = {'slide_id': 's8', 'slide_number': 8, 'layout_spec': {'layout_type': 'statement_or_transition'}, 'word_jobs': {
+            'takeaway_title': {'text': 'Engage.'}, 'implementation_steps': [{'title': 'A'}, {'title': 'B'}]}}
+        chart = {'slide_id': 's9', 'slide_number': 9, 'layout_spec': {'layout_type': 'data_table'}, 'word_jobs': {'takeaway_title': {'text': 'Method.'}},
+                 'visual_spec': {'panels': [{'series': [{'data_points': [{'value': 1}]}]}]}}
+        drift = lambda: validate_spec.plan_drift_warnings(body, [slide, chart])  # noqa: E731
+        self.assertEqual(drift(), [])
+        slide['word_jobs']['recommendation_callout'] = {'text': 'Pivotal middle group.'}
+        self.assertIn('the plan had 2 card(s) or strip(s) of text, not 3', drift()[0])
+        contract = slide['claim_evidence_contract'] = {'plan_change': 'New title. Owner: "đồng ý".'}
+        self.assertEqual(len(drift()), 1)  # the recorded change says nothing about the extra card
+        contract['plan_change'] = 'Added a callout. Owner: "đồng ý".'
+        self.assertEqual(drift(), [])
+
+    def test_points_axis_and_dark_titles(self):
+        self.assertTrue(all(validate_spec.POINTS_UNIT_RE.search(t) for t in ('effects (pp, 95% CIs)', 'percentage points', 'điểm phần trăm')))
+        self.assertIsNone(validate_spec.POINTS_UNIT_RE.search('opportunity, applied (95% CIs)'))
+        spec = yaml.safe_load((ROOT / '50_evals/runs/bench_en_nurse_staffing/artifacts/slide_spec.yaml').read_text(encoding='utf-8'))
+        ids = pptx_renderer.key_slide_ids(spec)
+        slide = next(s for s in spec['slides'] if s['slide_id'] in ids)
+        light = next(s for s in spec['slides'] if s['slide_id'] not in ids)
+        for s in (slide, light):
+            title = s['word_jobs']['takeaway_title']
+            title['color_tie_spans'] = [{'substring': title['text'].split()[0], 'color_hex': '#F3F4F6'}]
+        res = validate_spec.validate_slide_spec_dict(spec, 't', ROOT / '50_evals/runs/bench_en_nurse_staffing')
+        hits = [m for m in res['errors'] if 'G4.6 / WCAG' in m]
+        self.assertEqual([m.split('.')[0] for m in hits], [light['slide_id']], hits)
+
+
+class G3Draft(ApprovedPlanRows, unittest.TestCase):
+    """D-144 (run 7): the owner approved a G3 table whose charts could not be drawn, and one left significant rows out."""
+    PLAN = {1: ('**Biểu đồ thanh ngang', '`horizontal_bar_chart`, `values: 3`, `cards: 1` '), 2: ('**Biểu đồ thanh ngang', '`horizontal_bar_chart`, `values: 6`, `cards: 1` '),
+            3: ('**Biểu đồ thanh ngang', '`horizontal_bar_chart`, `values: 3`, `cards: 1` '), 4: ('**Biểu đồ đường', '`line_chart`, `values: 12`, `cards: 1` ')}
+
+    def setUp(self):
+        super().setUp()
+        for n, (text, names) in self.PLAN.items():
+            self.plan_row(n, text, names + text)
+        spec = self.spec()
+        keep = ('slide_number', 'arc_stage', 'layout_spec', 'word_jobs', 'visual_spec', 'table_spec')
+        self.draft = {'slides': [{k: s[k] for k in keep if k in s} for s in spec['slides'] + spec['appendix_slides'] if s.get('visual_spec') or s.get('table_spec')]}
+        cells = validate_spec.shown_values(self.part(6))
+        self.plan_row(6, '**Bảng hai mốc', (f'`values: {cells}` ' if cells else '') + '**Bảng hai mốc')
+        self.story_path = self.work / 'artifacts/storyline.md'
+        env = patch.dict('os.environ', {'DATA_STORY_SLIDE_DECK_RENDERER': 'none'})
+        env.start()
+        self.addCleanup(env.stop)
+
+    def part(self, n):
+        return next(s for s in self.draft['slides'] if s['slide_number'] == n)
+
+    def save(self):
+        (self.work / 'artifacts/g3_draft.yaml').write_text(yaml.safe_dump(self.draft, allow_unicode=True, sort_keys=False), encoding='utf-8')
+
+    def errors(self):
+        self.save()
+        return g3_draft.check_draft(self.work)[1]
+
+    def stamp(self):
+        return deckctl.cmd_stamp(self.story_path, 'G3', 'Owner')
+
+    def test_stamp_needs_a_drawn_draft(self):
+        self.assertEqual(self.stamp(), 1)  # no draft
+        self.assertEqual(self.errors(), [])
+        self.assertEqual(self.stamp(), 1)  # fits, but nobody has seen it drawn
+        self.assertEqual(g3_draft.cmd_draft(self.work), 0)
+        status = json.loads((self.work / 'renders/g3_draft/draft_status.json').read_text(encoding='utf-8'))
+        self.assertEqual((status['images'], status['errors']), ([], []))
+        self.assertIn('No slide renderer found', status['no_images_reason'])
+        deck = pptx_renderer.Presentation(str(self.work / 'renders/g3_draft/draft.pptx'))
+        self.assertGreaterEqual(len(deck.slides), 5)
+        self.assertEqual(self.stamp(), 0)
+        self.part(1)['word_jobs']['chart_title'] = 'Chi phí năm nay'
+        self.save()
+        self.assertEqual(self.stamp(), 1)  # changed after the images
+        self.assertEqual(g3_draft.cmd_draft(self.work), 0)
+        self.assertEqual(self.stamp(), 0)
+        self.assertFalse((self.work / 'artifacts/slide_spec.yaml').read_text(encoding='utf-8') == '')
+
+    def test_images_carry_the_slide_number(self):
+        self.draft['slides'] = [self.part(4), self.part(6), self.part(2)]
+        self.save()
+        spec = g3_draft.load_draft(self.work)[0]
+
+        def fake(deck, folder):
+            for i in range(1, 4):
+                (folder / f'slide_{i:02d}.png').write_bytes(str(i).encode())
+        with patch('render_qa_pngs.render_qa_pngs', fake):
+            self.assertEqual(g3_draft.draw_draft(self.work, spec), (['slide_04.png', 'slide_02.png', 'slide_06.png'], None))
+        self.assertEqual((self.work / 'renders/g3_draft/slide_06.png').read_bytes(), b'3')
+
+    def test_plan_and_draft_are_the_same_exhibit(self):
+        self.part(2)['visual_spec']['panels'][0]['series'][0]['data_points'].pop()
+        self.part(3)['word_jobs'].pop('recommendation_callout')
+        self.plan_row(4, '`line_chart`, `values: 12`, ', '`slopegraph`, ')
+        self.draft['slides'] = [s for s in self.draft['slides'] if s['slide_number'] != 1]
+        e = ' '.join(self.errors())
+        for part in ('slide 1 [G3 / D-144]: the plan has an exhibit, the draft has none', '`values: 6` in the plan, but the draft shows 5', '`cards: 1` in the plan, but the draft shows 0',
+                     'chart line_chart in the draft, slopegraph in the plan', 'write `values: 12` in the plan'):
+            self.assertIn(part, e)
+
+    def test_a_chart_without_room_for_its_labels(self):
+        panel = self.part(2)['visual_spec']['panels'][0]
+        panel['chart_family'] = 'dot_whisker_chart'
+        self.plan_row(2, '`horizontal_bar_chart`', '`dot_whisker_chart`')
+        names = {c: f'{c} qua trung tâm thành phố và bến xe' for c in [d['category'] for d in panel['series'][0]['data_points']]}
+        for d in panel['series'][0]['data_points']:
+            d['category'] = names[d['category']]
+        for key in ('categories',):
+            if panel['x_axis'].get(key):
+                panel['x_axis'][key] = [names.get(c, c) for c in panel['x_axis'][key]]
+        self.assertTrue(any('slide_02' in e and 'ategory labels do not fit' in e for e in self.errors()), self.errors())
+        self.assertEqual(g3_draft.cmd_draft(self.work), 1)
+        self.assertEqual(self.stamp(), 1)
+
+    def test_wrong_number_schema_and_yaml(self):
+        point = self.part(1)['visual_spec']['panels'][0]['series'][0]['data_points'][0]
+        point['value'] += 1
+        self.assertTrue(any('[G4.9]' in e and 'slide_01' in e for e in self.errors()))
+        self.part(1)['visual_spec']['panels'][0].pop('chart_family')
+        self.assertTrue(any("'chart_family' is a required property" in e for e in self.errors()))
+        (self.work / 'artifacts/g3_draft.yaml').write_text('slides: [', encoding='utf-8')
+        self.assertEqual(g3_draft.cmd_draft(self.work), 2)
+
+    def test_a_table_past_its_space(self):
+        table = self.part(6)['table_spec']
+        rows = table['rows']
+        table['rows'] = [{**copy.deepcopy(rows[0]), 'row_id': f'r{i}'} for i in range(14)]
+        self.assertTrue(any('slide_06: table needs' in e for e in self.errors()))
+        spec = self.spec()
+        spec['appendix_slides'][0]['table_spec']['rows'] = table['rows']
+        spec['deck_meta']['design_system'] = 'editorial'  # what the draft uses
+        res = validate_spec.validate_slide_spec_dict(spec, 't', self.work)
+        self.assertTrue(any('[PAT-VIS-006 / D-144]' in w and 'table needs' in w for w in res['warnings']))  # before the build, too
+
+    def test_labels_of_two_series_at_one_point(self):
+        spec = yaml.safe_load((ROOT / '50_evals/runs/bench_en_coffee_two_tier/artifacts/slide_spec.yaml').read_text(encoding='utf-8'))
+        hits = lambda: [m for level, m in pptx_renderer.category_label_issues(spec) if level == 'labels']
+        self.assertEqual(hits(), [])  # two series start at 140: one label to the reader
+        panel = next(p for p in spec['slides'][2]['visual_spec']['panels'] if p['panel_id'] == 'panel_roles')
+        point = next(s for s in panel['series'] if s['series_name'] == 'Shift supervisors')['data_points'][0]
+        point.update(value=141.0, formatted_label='141')
+        self.assertEqual(len(hits()), 1)
+        self.assertIn('print over each other at Plan', hits()[0])
+
+    def test_a_plan_without_charts_needs_no_draft(self):
+        text = self.story_path.read_text(encoding='utf-8')
+        start = validate_spec.G3_SECTION_RE.search(text).start()
+        self.story_path.write_text(text[:start] + re.sub(r'`(horizontal_bar_chart|line_chart|data_table)`', 'bảng', text[start:]), encoding='utf-8')
+        self.assertEqual(self.stamp(), 0)
+
+    def test_colours_and_sizes_follow_the_brief(self):
+        meta = g3_draft.draft_deck_meta({'delivery_metadata': {'delivery_mode': 'standalone', 'deck_language': 'vi'}, 'brand_profile': {'palette': {'colour_kit': 'blue'}}}, {})
+        self.assertEqual((meta['delivery_mode'], meta['deck_language'], meta['theme_palette']['two_tier_accent']['primary_focal_hex'].upper()), ('standalone', 'vi', '#2B5C8F'))
+        brand = {'brand_profile': {'palette': {'colour_kit': 'brand', 'focal_accent_primary_hex': '#123456'}}}
+        self.assertEqual(g3_draft.draft_deck_meta(brand, {})['theme_palette']['two_tier_accent']['primary_focal_hex'], '#123456')
+
+
 class MarketplaceBranch(unittest.TestCase):
     """D-117: the one-file `marketplace` branch that Claude Code on Windows can add."""
 
@@ -4198,6 +5911,38 @@ class QaCoverage(unittest.TestCase):
         plan = self.status()['files']['presentation_live_reveal.pptx']['reveal_plan']
         self.assertEqual((plan['status'], plan['warnings']), ('passed', 1))
 
+    def test_reveal_step_that_adds_nothing_warns(self):
+        """Run 4: slide 2's first and second beats rendered the same, and the reveal check passed."""
+        steps = next(s for s in self.spec['slides'] if s['slide_id'] == 'slide_03')['progressive_reveal']['reveal_steps']
+        steps[0].update({k: copy.deepcopy(steps[1][k]) for k in ('visible_panel_ids', 'visible_series_roles', 'show_annotations', 'show_recommendation_callout')})
+        self.save()
+        self.build()
+        self.assertEqual(deckctl.cmd_qa(self.work), 0)
+        plan = self.status()['files']['presentation_live_reveal.pptx']['reveal_plan']
+        self.assertEqual((plan['status'], plan['warnings']), ('passed', 1))
+        import pptx_qa
+        out = self.work / 'output'
+        _, warnings = pptx_qa.reveal_plan_findings(out / 'presentation.pptx', out / 'presentation_live_reveal.pptx', self.spec)
+        self.assertIn('reveal step 2 looks the same as step 1', warnings[0])
+
+    def test_reveal_panel_keeps_focal_for_its_beat(self):
+        """Run 4: a point-level focal override showed in the grey beat, and a listed panel with only a focal series showed it in colour."""
+        meta = {'theme_palette': {'greyscale_baseline': {'context_series_hex': '#999999'}}}
+        mixed = {'series': [{'series_name': 'Estimate', 'visual_role': 'context_greyscale', 'color_hex': '#999999', 'data_points': [
+            {'category': 'Q1', 'point_visual_role_override': 'focal_primary_tier1', 'point_color_override_hex': '#D95F02'}, {'category': 'Q2'}]}]}
+        beat1, roles = pptx_renderer.reveal_panel(mixed, ['context_greyscale'], meta)
+        self.assertEqual(beat1['series'][0]['data_points'][0]['point_color_override_hex'], '#999999')
+        self.assertEqual(roles, ['context_greyscale'])
+        beat2, _ = pptx_renderer.reveal_panel(mixed, ['context_greyscale', 'focal_primary_tier1'], meta)
+        self.assertEqual(beat2['series'][0]['data_points'][0]['point_color_override_hex'], '#D95F02')
+        focal_only = {'series': [{'series_name': 'Gap', 'visual_role': 'focal_primary_tier1', 'color_hex': '#D95F02', 'data_points': [{'category': 'A'}]}]}
+        grey, roles = pptx_renderer.reveal_panel(focal_only, ['context_greyscale'], meta)
+        self.assertEqual((grey['series'][0]['visual_role'], grey['series'][0]['color_hex']), ('context_greyscale', '#999999'))
+        two = {'series': [focal_only['series'][0], mixed['series'][0]]}
+        self.assertEqual([s['series_name'] for s in pptx_renderer.reveal_panel(two, ['context_greyscale'], meta)[0]['series']], ['Estimate'])
+        self.assertIs(pptx_renderer.reveal_panel(mixed, None, meta)[0], mixed)
+        self.assertEqual(mixed['series'][0]['data_points'][0]['point_color_override_hex'], '#D95F02')   # the spec is not changed
+
     def test_reveal_deck_that_skips_steps_fails(self):
         import pptx_qa
         self.build()
@@ -4217,6 +5962,26 @@ class QaCoverage(unittest.TestCase):
         self.assertEqual(reveal['spec_digest']['status'], 'failed')
         self.assertEqual(reveal['render']['status'], 'not_run')
         self.assertEqual(deckctl.cmd_qa(self.work, Path('presentation_live_reveal.pptx')), 2)
+
+    def test_recording_the_review_keeps_the_decks_current(self):
+        """D-146, run 7: writing the owner's decision into the spec made the accepted deck stale."""
+        self.build()
+        html = (self.work / 'output/presentation.html').read_text(encoding='utf-8')
+        self.spec['g4_review_audit']['status'] = 'agent_review_complete'
+        self.spec['g4_review_audit']['human_g4'] = {'decision': 'accepted', 'approved_by': 'Owner', 'approved_at': '2026-12-19', 'owner_words': 'Accepted.'}
+        self.spec['slides'][0]['claim_evidence_contract']['rendered_png_qa']['zero_text_overlap_or_clipping'] = False
+        self.save()
+        self.assertEqual(deckctl.cmd_qa(self.work), 0)
+        files = self.status()['files']
+        for name in ('presentation.pptx', 'presentation_live_reveal.pptx'):
+            self.assertEqual(files[name]['spec_digest']['status'], 'passed')
+        from spec_digest import deck_digest
+        self.assertIn(f'name="slide-spec-sha256" content="{deck_digest(self.spec)}"', html)
+        # a finish adjustment changes the slides, so the deck must be rebuilt
+        self.spec['slides'][0]['finish'] = {'chart_height_in': 4.0}
+        self.save()
+        self.assertEqual(deckctl.cmd_qa(self.work), 2)
+        self.assertEqual(self.status()['files']['presentation.pptx']['spec_digest']['status'], 'failed')
 
     def test_target_checks_only_that_file(self):
         self.build()
@@ -4247,7 +6012,7 @@ class QaCoverage(unittest.TestCase):
         dom = '<script type="application/json" id="qa-report">' + json.dumps({'errors': [], 'slides': [{'index': 1, 'id': 's1', 'issues': []}]}) + '</script>'
         shots = []
 
-        def fake_run(browser, url, extra, width, height, timeout_s=90):
+        def fake_run(browser, url, extra, width, height, timeout_s=90, parent=None):
             if extra == ['--dump-dom']:
                 return dom
             shots.append(extra[0].split('=', 1)[1])
@@ -4262,6 +6027,142 @@ class QaCoverage(unittest.TestCase):
             finally:
                 os.chdir(cwd)
         self.assertTrue(shots and all(Path(s).is_absolute() for s in shots))
+
+
+class SourceTraceBenchmark(CompileWorkspace, unittest.TestCase):
+    """D-145: one list of what the source says, then one comparison of the final words with it."""
+    RUN = ROOT / '50_evals/runs/bench_vi_xe_dien_compile'
+
+    def deckctl(self, *args):
+        out = io.StringIO()
+        with patch.object(sys, 'argv', ['deckctl.py', *args]), contextlib.redirect_stdout(out):
+            code = deckctl.main()
+        return code, out.getvalue()
+
+    def stamp(self, name, gate):
+        return self.deckctl('stamp', '--artifact', str(self.work / 'artifacts' / name), '--gate', gate, '--approved-by', 'Test')
+
+    def test_every_statement_has_a_place(self):
+        self.brief(lambda f: f['decision_units'].remove(self.unit(f, 'price_gate')))
+        w = self.warns('G1')
+        self.assertEqual(len(w), 1, w)
+        self.assertIn("1 statement(s) of 'Điểm kiểm tra'", w[0])
+        self.assertIn('Hằng quý', w[0])
+        code, out = self.stamp('context_brief.md', 'G1')
+        self.assertEqual(code, 1, out)
+        self.assertIn('not stamped', out)
+        self.brief(lambda f: f['source_left_out'].append({'source_location': 'source_report.md!Điểm kiểm tra', 'text': 'Hằng quý'}))
+        self.assertTrue(any('the `reason`' in x for x in self.warns('G1')))
+        self.brief(lambda f: f['source_left_out'][-1].update(reason='x', text='Hằng tháng'))
+        self.assertTrue(any("'Hằng tháng' is not in" in x for x in self.warns('G1')))
+        self.brief(lambda f: f['source_left_out'][-1].update(text='Hằng quý'))
+        self.assertEqual(self.warns('G1'), [])
+        self.assertEqual(self.stamp('context_brief.md', 'G1')[0], 0)
+
+    def test_every_comparison_is_tested(self):
+        def check(f, unit):
+            return next(c for c in f['claim_checks'] if c['unit'] == unit)
+
+        self.story(lambda f: f['claim_checks'].remove(check(f, 'outsourcing')))
+        self.assertTrue(any("'outsourcing' compares" in x for x in self.warns('G2')))
+        code, out = self.stamp('storyline.md', 'G2')
+        self.assertEqual(code, 1, out)
+        self.story(lambda f: (f['claim_checks'].append({'unit': 'outsourcing', 'claim': 'tốn hơn xe điện 0,8 tỷ đồng', 'rows': ['option_cost.csv!R9C2'], 'verdict': 'supported'})))
+        w = self.warns('G2')
+        self.assertTrue(any('no number at option_cost.csv!R9C2' in x for x in w), w)
+        self.assertTrue(any('cite the table rows' in x for x in w), w)
+        self.story(lambda f: check(f, 'outsourcing').update(rows=['option_cost.csv!R2C2:R3C2'], verdict='weak'))
+        self.assertTrue(any("'weak' needs the owner" in x for x in self.warns('G2')))
+        self.story(lambda f: check(f, 'outsourcing').update(owner_decision='Giữ nguyên câu này.'))
+        self.assertEqual(self.warns('G2'), [])
+        self.assertEqual(self.stamp('storyline.md', 'G2')[0], 0)
+        self.story(lambda f: check(f, 'outsourcing').update(claim='rẻ hơn xe điện'))
+        self.assertTrue(any('quote the source' in x for x in self.warns('G2')))
+
+    def test_the_document(self):
+        code, out = self.deckctl('trace', '--workspace', str(self.work))
+        self.assertEqual(code, 0, out)
+        text = (self.work / 'artifacts/source_trace.md').read_text(encoding='utf-8')
+        for part in ('15 statements: 10 in decision units, 5 left out', '10 decision units', 'option_cost.csv: R2C2 3.2', '## 3. Final words', '- None.'):
+            self.assertIn(part, text)
+        self.brief(lambda f: f.update(entry='greenfield'))
+        self.assertEqual(self.deckctl('trace', '--workspace', str(self.work))[0], 2)
+
+    def test_words_of_the_making_stay_off_the_slides(self):
+        spec = self.spec()
+        self.slide(spec, 3)['progressive_reveal'] = {'enabled': False, 'reveal_steps': [{'step_number': 1, 'speaker_notes': 'Số này theo decision unit và CSV.'}]}
+        self.slide(spec, 4)['word_jobs']['source_footnote'] = 'Nguồn: price_sensitivity.csv; inputs/tables/README.md.'
+        w = [x for x in validate_spec.validate_slide_spec_dict(spec, 't', self.work)['warnings'] if 'how the deck was made' in x]
+        self.assertEqual(len(w), 2, w)
+        self.assertIn('inputs/tables/README.md', w[1])
+        self.slide(spec, 4)['word_jobs']['source_footnote'] = 'Nguồn: price_sensitivity.csv.'
+        w = [x for x in validate_spec.validate_slide_spec_dict(spec, 't', self.work)['warnings'] if 'how the deck was made' in x]
+        self.assertEqual(len(w), 1, w)
+
+
+class SourceTraceWords(unittest.TestCase):
+    """D-145: the rules behind the list and the comparison, on the faults of run 7's first version."""
+
+    def test_statements(self):
+        text = ('# Title\n**Author:** Someone with a name\n## Findings\nStress is high (Biddle et al. 2024) among renters. The gap is n.s. in Labour areas.\n'
+                'Who is under stress today?\n| a | b |\n*[Figure: prices over time, line chart]*\n- Target support to renters first.\n## References\nBiddle 2024, a long title here.\n')
+        found, figures = source_trace.read_statements(text)
+        self.assertEqual([s for _, s in found], ['Stress is high (Biddle et al. 2024) among renters.', 'The gap is n.s. in Labour areas.', 'Target support to renters first.'])
+        self.assertEqual(figures, [('Findings', 'Figure: prices over time, line chart')])
+
+    def test_comparing_sentences(self):
+        en, vi = source_trace.COMPARES_RE['en'], source_trace.COMPARES_RE['vi']
+        for text in ('They are more movable than outright owners.', 'Stress is highest among renters.', 'Both groups are fairly similar.'):
+            self.assertTrue(en.search(text), text)
+        for text in ('Lower-income households need support.', 'Most people agree with this plan.', 'At least 30 firms replied.'):
+            self.assertFalse(en.search(text), text)
+        for text in ('Xe điện rẻ nhất.', 'Chi phí thấp hơn xe xăng.'):
+            self.assertTrue(vi.search(text), text)
+        for text in ('Cần ít nhất ba tháng.', 'Đây là cách duy nhất.', 'Hơn nữa, giá đã giảm.'):
+            self.assertFalse(vi.search(text), text)
+
+    def test_claims_against_significance(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            (work / 'inputs').mkdir()
+            (work / 'inputs/gaps.csv').write_text('within,contrast,estimate_pp,p_value\nCoalition,Mortgagor vs Owner,-3.1,0.45\nGreens,Mortgagor vs Owner,2.8,0.60\nLabour,Mortgagor vs Owner,-13.9,0.0\n', encoding='utf-8')
+            claims = {'movable': 'They are more movable than outright owners.', 'top': 'Labour has the largest gap.', 'same': 'The groups are not statistically different, with higher values for owners.'}
+            brief = {'entry': 'compile', 'decision_units': [{'id': k, 'kind': 'claim', 'critical': True, 'source_location': 'a.md!X', 'text': t} for k, t in claims.items()]}
+            checks = [{'unit': k, 'claim': t, 'rows': ['gaps.csv!R2C3:R4C3'], 'verdict': 'supported'} for k, t in claims.items()]
+            stop, warns = source_trace.claim_check_issues({'claim_checks': checks}, brief, work)
+            self.assertEqual((len(stop), warns), (1, []), stop)
+            self.assertIn('2 of the 3 cited rows are not significant', stop[0])
+            checks[0]['verdict'] = 'contradicted'
+            self.assertEqual(len(source_trace.claim_check_issues({'claim_checks': checks}, brief, work)[0]), 1)
+            story = {'claim_checks': checks, 'corrections': [{'old': 'They are more movable than outright owners', 'new': 'They are not more willing'}]}
+            self.assertEqual(source_trace.claim_check_issues(story, brief, work), ([], []))
+
+    def test_words_stronger_than_the_source(self):
+        source = 'Target support to renters. Around half of renters are in stress. Adults answered the survey.'
+        self.assertEqual(source_trace.stronger_words('Policy must target renters', source, 'en'), ['must'])
+        self.assertEqual(source_trace.stronger_words('Policy must target renters', source + ' It must start now.', 'en'), [])
+        self.assertEqual(source_trace.stronger_words('Chính sách phải nhắm vào người thuê', source, 'vi'), [])  # another language: compared by eye
+        self.assertEqual(source_trace.stronger_words('Nên có ô bên phải', 'Nên chuyển đội xe sang xe điện.', 'vi'), [])
+        self.assertEqual(source_trace.renamed_people('Voters back homebuilding', source, 'Australian adults', 'en'), ['Voters'])
+        self.assertEqual(source_trace.renamed_people('Voters back homebuilding', source, 'Australian voters', 'en'), [])
+
+    def test_dropped_approximation(self):
+        unit = ['In the lowest quintile, around half are in stress, compared with about 12.5%.']
+        self.assertEqual(source_trace.dropped_approximation('Half of renters face stress', unit, 'en'), 'around half')
+        self.assertEqual(source_trace.dropped_approximation('Stress falls to 12.5% at the top', unit, 'en'), 'about 12.5')
+        for title in ('Around half of renters face stress', 'Stress falls with income', 'Stress falls to 12.54%'):
+            self.assertIsNone(source_trace.dropped_approximation(title, unit, 'en'), title)
+        self.assertEqual(source_trace.dropped_approximation('Một nửa người thuê gặp khó', ['Khoảng một nửa người thuê gặp khó.'], 'vi'), 'Khoảng một nửa')
+
+    def test_an_adverb_that_moved(self):
+        source = 'Introduce these gradually, and pair them with support.'
+        bad, good = ('card', 'Policies that may slow price growth gradually.'), ('notes', 'Third, gradually introduce price policies.')
+        self.assertEqual([x[:2] for x in source_trace.moved_adverbs(source, [bad, good], 'en')], [('gradually', 'card')])
+
+    def test_words_a_correction_took_out(self):
+        c = {'old': 'Mortgagors are the pivotal middle group.', 'new': 'Mortgagors are a pivotal group.'}
+        self.assertEqual(source_trace.replaced_words(c, '', 'en'), ['middle'])
+        self.assertEqual(source_trace.replaced_words(c, 'Middle incomes differ.', 'en'), [])
 
 
 if __name__ == '__main__':

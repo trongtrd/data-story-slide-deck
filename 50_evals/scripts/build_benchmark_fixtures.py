@@ -28,7 +28,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "40_plugin" / "scripts"))
 
 from color_contrast import contrast_ratio, readable_text_hex  # noqa: E402
-from validate_spec import stamp_approval  # noqa: E402
+from validate_spec import slide_elements, stamp_approval  # noqa: E402
 
 SCENARIOS = REPO_ROOT / "50_evals" / "scenarios"
 RUNS = REPO_ROOT / "50_evals" / "runs"
@@ -136,12 +136,16 @@ def tie_color(kind: str, palette: Dict[str, str], min_ratio: float) -> str:
     return base
 
 
-def spans(items: List[Any], palette: Dict[str, str], link: str, min_ratio: float = 4.5, inherit_weight: bool = False) -> List[Dict[str, Any]]:
-    """Color Tie spans; title spans omit `bold` so they keep the title weight (D-035)."""
+def spans(items: List[Any], palette: Dict[str, str], link: Optional[str], min_ratio: float = 4.5, inherit_weight: bool = False) -> List[Dict[str, Any]]:
+    """Color Tie spans; title spans omit `bold` so they keep the title weight (D-035). Each span names the real
+    series, category or element it ties to (D-124 §2): an item's own `link`, else the `tie_link` passed in."""
     out = []
     for it in items or []:
         sub, kind = (it, "focal") if isinstance(it, str) else (it["text"], it.get("color", "focal"))
-        span = {"substring": sub, "color_hex": tie_color(kind, palette, min_ratio), "linked_series_or_category": link}
+        target = link if isinstance(it, str) else it.get("link", link)
+        if not target:
+            raise ValueError(f"colour tie '{sub}' has no `tie_link` or `link`; name the series or category it ties to (D-124 §2)")
+        span = {"substring": sub, "color_hex": tie_color(kind, palette, min_ratio), "linked_series_or_category": target}
         if not inherit_weight:
             span["bold"] = True
         out.append(span)
@@ -234,7 +238,7 @@ def build_slide(n: int, s: Dict[str, Any], sc: Dict[str, Any], ds: Dict[str, Dat
             "token_count": len(title.split()),
             "sentence_case_verified": True,
             "active_verb_verified": True,
-            "color_tie_spans": spans(s.get("tie"), palette, s.get("tie_link", "focal series"), min_ratio=3.0, inherit_weight=True),
+            "color_tie_spans": spans(s.get("tie"), palette, s.get("tie_link"), min_ratio=3.0, inherit_weight=True),
         },
         "no_triple_headline_repetition_verified": True,
     }
@@ -248,7 +252,9 @@ def build_slide(n: int, s: Dict[str, Any], sc: Dict[str, Any], ds: Dict[str, Dat
             "text": a["text"],
             "target_panel_id": a.get("panel", (s.get("panels") or [{"id": "none"}])[0]["id"]),
             "anchor_data_point": a.get("anchor", "-"),
-            "color_tie_spans": spans(a.get("tie"), palette, s.get("tie_link", "focal series")),
+            **({"anchor_end_data_point": a["anchor_end"]} if a.get("anchor_end") else {}),
+            **({"marker": a["marker"]} if a.get("marker") else {}),  # D-127: numbered mark
+            "color_tie_spans": spans(a.get("tie"), palette, a.get("tie_link", s.get("tie_link"))),
         }
         for a in s.get("annotations", [])
     ]
@@ -258,7 +264,7 @@ def build_slide(n: int, s: Dict[str, Any], sc: Dict[str, Any], ds: Dict[str, Dat
                 "lead": p["lead"],
                 **({"detail": p["detail"]} if p.get("detail") else {}),
                 "evidence_slides": p["slides"],
-                "color_tie_spans": spans(p.get("tie"), palette, s.get("tie_link", "focal series"), inherit_weight=True),
+                "color_tie_spans": spans(p.get("tie"), palette, p.get("tie_link", s.get("tie_link")), inherit_weight=True),
             }
             for p in s["points"]
         ]
@@ -275,6 +281,8 @@ def build_slide(n: int, s: Dict[str, Any], sc: Dict[str, Any], ds: Dict[str, Dat
         }
         if rec.get("kind"):
             word_jobs["recommendation_callout"]["kind"] = rec["kind"]
+        if rec.get("evidence_slides"):  # D-040: a findings-first close cites its evidence
+            word_jobs["recommendation_callout"]["evidence_slides"] = rec["evidence_slides"]
         if rec.get("header"):
             word_jobs["recommendation_callout"]["header_label"] = rec["header"]
     rec_line = s.get("rec_line")
@@ -284,6 +292,8 @@ def build_slide(n: int, s: Dict[str, Any], sc: Dict[str, Any], ds: Dict[str, Dat
             "color_tie_spans": spans(rec_line.get("tie"), palette, "decision"),
         }
     word_jobs["source_footnote"] = s["footnote"]
+    if s.get("basis_line"):  # D-128: the build of an estimate the slide states
+        word_jobs["basis_line"] = s["basis_line"]
     if s.get("reading_note"):
         word_jobs["reading_note"] = s["reading_note"]
 
@@ -327,7 +337,7 @@ def build_slide(n: int, s: Dict[str, Any], sc: Dict[str, Any], ds: Dict[str, Dat
             if p.get("shaded"):
                 panel["is_focal_panel_shaded"] = True
             if p.get("headline"):  # D-075 panel findings
-                panel["panel_headline"] = {"text": p["headline"]["text"], "color_tie_spans": spans(p["headline"].get("tie"), palette, s.get("tie_link", "focal series"))}
+                panel["panel_headline"] = {"text": p["headline"]["text"], "color_tie_spans": spans(p["headline"].get("tie"), palette, p["headline"].get("tie_link", s.get("tie_link")))}
             if p.get("panel_text"):
                 panel["panel_text"] = p["panel_text"]
             if p.get("column"):  # D-075 evidence columns: the criterion heading
@@ -367,6 +377,8 @@ def build_slide(n: int, s: Dict[str, Any], sc: Dict[str, Any], ds: Dict[str, Dat
         }
     if s.get("table"):
         slide["table_spec"] = build_table(s["table"], s["g3"], ds, lang)
+    if s.get("gate_table"):
+        slide["table_spec"] = build_gate_table(s["gate_table"], s["g3"], sc["storyline"]["decision_audit"]["gates"], lang)
     if s.get("diagram"):
         slide["diagram_spec"] = build_diagram(s["diagram"], s["g3"])
     if s.get("reveal"):
@@ -382,7 +394,32 @@ def build_slide(n: int, s: Dict[str, Any], sc: Dict[str, Any], ds: Dict[str, Dat
             "compound_word_linebreak_safe": True,
         },
     }
+    if s.get("audit_refs"):  # D-130: the decision-audit findings this slide shows
+        slide["claim_evidence_contract"]["audit_refs"] = s["audit_refs"]
     return slide
+
+
+def build_gate_table(t: Dict[str, Any], g3: Dict[str, Any], gates: List[Dict[str, Any]], lang: str) -> Dict[str, Any]:
+    """D-130: the appendix gate slide, one row per `decision_audit.gates[]` entry. `when` and `response` are copied from the
+    audit; the scenario words the check and its threshold for the reader."""
+    heads = ("Chỉ số", "Can thiệp khi", "Thời điểm", "Cách xử lý") if lang == "vi" else ("Check", "Act if", "When", "Response")
+    if len(t["checks"]) != len(gates):
+        raise ValueError(f"gate table: {len(t['checks'])} `checks` for {len(gates)} gates")
+    rows = []
+    for i, (c, g) in enumerate(zip(t["checks"], gates), start=1):
+        texts = (c["check"], c["act_if"], g["when"], g["response"].rstrip("."))
+        rows.append({"row_id": f"r_gate_{i}", "cells": {k: {"text": str(v)} for k, v in zip(("check", "act_if", "when", "response"), texts)}})
+    return {
+        "g3_tradeoff_record": {
+            "selected_option_summary": g3["selected"],
+            "shows": g3["shows"],
+            "obscures": g3["obscures"],
+            "rejected_alternatives": g3["rejected"],
+        },
+        "table_title": t["title"],
+        "columns": [{"col_id": k, "header": h, "kind": "text"} for k, h in zip(("check", "act_if", "when", "response"), heads)],
+        "rows": rows,
+    }
 
 
 def build_table(t: Dict[str, Any], g3: Dict[str, Any], ds: Dict[str, Dataset], lang: str) -> Dict[str, Any]:
@@ -461,10 +498,37 @@ def build_diagram(d: Dict[str, Any], g3: Dict[str, Any]) -> Dict[str, Any]:
     return spec
 
 
+def tie_spans(node: Any) -> List[Dict[str, Any]]:
+    if isinstance(node, dict):
+        return list(node.get("color_tie_spans") or []) + [s for k, v in node.items() if k != "color_tie_spans" for s in tie_spans(v)]
+    if isinstance(node, list):
+        return [s for v in node for s in tie_spans(v)]
+    return []
+
+
+def check_tie_links(slide: Dict[str, Any]) -> None:
+    """D-124 §2: on a chart slide every tie (except the decision callout) names a series or category the slide draws,
+    so the PAT-TTL-002 accent check can test it."""
+    focal, context, _ = slide_elements(slide)
+    panels = (slide.get("visual_spec") or {}).get("panels") or []
+    if not panels:
+        return
+    drawn = focal + context + [str(x) for p in panels for x in (
+        [ser.get("series_name", "") for ser in p.get("series") or []]
+        + [dp.get("category", "") for ser in p.get("series") or [] for dp in ser.get("data_points") or []])]
+    names = {n.casefold() for n in drawn if str(n).strip()}
+    for span in tie_spans(slide):
+        link = str(span.get("linked_series_or_category", ""))
+        if link != "decision" and link.casefold() not in names:
+            raise ValueError(f"{slide['slide_id']}: tie '{span['substring']}' links to '{link}', which the chart does not draw ({', '.join(sorted(names))})")
+
+
 def build_slide_spec(sc: Dict[str, Any], ds: Dict[str, Dataset]) -> Dict[str, Any]:
     d = sc["deck"]
     palette = deck_palette(d)
     built = [build_slide(i + 1, s, sc, ds) for i, s in enumerate(sc["slides"])]
+    for sl in built:
+        check_tie_links(sl)
     slides = [x for x in built if x["arc_stage"] != "appendix"]
     appendix = [x for x in built if x["arc_stage"] == "appendix"]
     return {
@@ -505,6 +569,7 @@ def build_slide_spec(sc: Dict[str, Any], ds: Dict[str, Dataset]) -> Dict[str, An
         },
         "slides": slides,
         **({"appendix_slides": appendix} if appendix else {}),
+        **({"estimates": sc["estimates"]} if sc.get("estimates") else {}),  # D-128
         "g4_review_audit": {
             "status": "agent_review_complete",
             "human_g4": {"decision": "pending"},
@@ -544,6 +609,7 @@ def build_context_brief(sc: Dict[str, Any]) -> str:
         "communication_mode": "explanatory",
         "source_inputs": [{"path": "inputs/source_report.md", "type": "document", "verified": True}]
         + [{"path": f"inputs/{name}.csv", "type": "dataset", "verified": True} for name in sc["datasets"]],
+        **({"entry": c["entry"], "decision_units": c["decision_units"]} if c.get("entry") else {}),  # PRIN-AI-005 (D-131)
         "audience_map": {
             "room_summary": c["room"],
             **({"meeting_date": sc["title_slide"]["date"], "presenter": sc["title_slide"]["presenter"]} if sc.get("title_slide") else {}),  # D-075
@@ -553,6 +619,7 @@ def build_context_brief(sc: Dict[str, Any]) -> str:
             **({"resistance_assessment": c["resistance_assessment"], "resistance_reason": c["resistance_reason"]} if c.get("resistance_assessment") else {}),
         },
         "action_contract": {
+            **({"objective": c["objective"]} if c.get("objective") else {}),  # D-040 / D-119; absent means decision
             "primary_action": c["primary_action"],
             "is_single_unbundled_action": True,
             "fallback_concession": c["fallback"],
@@ -640,6 +707,8 @@ def build_storyline(sc: Dict[str, Any]) -> str:
         },
         **({"opening_summary": st["opening_summary"]} if st.get("opening_summary") else {}),  # D-075
         **({"sections": st["sections"]} if st.get("sections") else {}),
+        **({"decision_audit": st["decision_audit"]} if st.get("decision_audit") else {}),  # PAT-STR-005 (D-129)
+        **({k: st[k] for k in ("unit_map", "corrections") if st.get(k)}),  # PRIN-AI-005 (D-131)
         "g2_gate_audit": {k: "pass" for k in (
             "G2_1_analyst_process_pruning",
             "G2_2_complete_narrative_arc",

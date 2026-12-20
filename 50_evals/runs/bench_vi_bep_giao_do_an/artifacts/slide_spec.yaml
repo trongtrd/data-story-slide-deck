@@ -52,7 +52,7 @@ slides:
       color_tie_spans:
       - substring: vọt từ 4,1% lên 10,6%
         color_hex: '#D95F02'
-        linked_series_or_category: focal series
+        linked_series_or_category: Tỷ lệ giao trễ
     no_triple_headline_repetition_verified: true
     chart_title: Tỷ lệ đơn giao trễ (%), quý 1 so với quý 3 năm 2025
     direct_labels_mode: series_endpoints
@@ -63,7 +63,7 @@ slides:
       color_tie_spans:
       - substring: tỷ lệ trễ tăng hơn 2,5 lần
         color_hex: '#A74A02'
-        linked_series_or_category: focal series
+        linked_series_or_category: Tỷ lệ giao trễ
         bold: true
     recommendation_callout:
       text: Tìm nguyên nhân ở cách xếp ca trước khi tính chuyện tuyển thêm.
@@ -147,7 +147,7 @@ slides:
       color_tie_spans:
       - substring: Đơn hàng vượt năng lực bếp
         color_hex: '#D95F02'
-        linked_series_or_category: focal series
+        linked_series_or_category: Đơn hàng
     no_triple_headline_repetition_verified: true
     chart_title: Đơn hàng và năng lực bếp (đơn/15 phút) theo giờ, trung bình ngày quý 3
     axis_titles:
@@ -161,7 +161,7 @@ slides:
       color_tie_spans:
       - substring: 52 đơn
         color_hex: '#A74A02'
-        linked_series_or_category: focal series
+        linked_series_or_category: Đơn hàng
         bold: true
     - text: Lúc 18:00 đơn lên 55 đúng giờ giao ca và năng lực chỉ còn 34.
       target_panel_id: panel_hourly
@@ -169,7 +169,7 @@ slides:
       color_tie_spans:
       - substring: đơn lên 55 đúng giờ giao ca
         color_hex: '#A74A02'
-        linked_series_or_category: focal series
+        linked_series_or_category: Đơn hàng
         bold: true
     recommendation_callout:
       text: Dời giờ ăn ca và giao ca sang lúc bếp vắng đơn.
@@ -421,10 +421,10 @@ slides:
       color_tie_spans:
       - substring: hai khung cao điểm
         color_hex: '#D95F02'
-        linked_series_or_category: focal series
+        linked_series_or_category: Đỉnh trưa (11:30–13:00)
       - substring: tốn 1,8 tỷ đồng mỗi quý
         color_hex: '#D95F02'
-        linked_series_or_category: focal series
+        linked_series_or_category: Hoàn tiền đơn trễ
     no_triple_headline_repetition_verified: true
     chart_title: Tỷ lệ trễ (%) theo khung giờ (trái) và chi phí giao trễ quý 3 (tỷ đồng, phải)
     direct_labels_mode: series_endpoints
@@ -505,7 +505,7 @@ slides:
         color_tie_spans:
         - substring: Hai đỉnh
           color_hex: '#A74A02'
-          linked_series_or_category: focal series
+          linked_series_or_category: Đỉnh trưa (11:30–13:00)
           bold: true
     - panel_id: panel_cost
       panel_role: paired_right
@@ -550,7 +550,7 @@ slides:
         color_tie_spans:
         - substring: Hoàn tiền
           color_hex: '#A74A02'
-          linked_series_or_category: focal series
+          linked_series_or_category: Hoàn tiền đơn trễ
           bold: true
       stack_total_labels:
       - 1,8 tỷ đồng
@@ -563,6 +563,8 @@ slides:
       rendered_image_path: renders/slide_03.png
       zero_text_overlap_or_clipping: true
       compound_word_linebreak_safe: true
+    audit_refs:
+    - range
 - slide_id: slide_04
   slide_number: 4
   arc_stage: falling_action
@@ -789,6 +791,8 @@ slides:
       rendered_image_path: renders/slide_04.png
       zero_text_overlap_or_clipping: true
       compound_word_linebreak_safe: true
+    audit_refs:
+    - constraints[0]
 - slide_id: slide_05
   slide_number: 5
   arc_stage: resolution
@@ -807,7 +811,7 @@ slides:
       color_tie_spans:
       - substring: Phê duyệt lịch ăn ca lệch giờ
         color_hex: '#D95F02'
-        linked_series_or_category: focal series
+        linked_series_or_category: Lịch ăn ca lệch giờ
     no_triple_headline_repetition_verified: true
     chart_title: Quyết định cần chốt và ba bước thực hiện
     direct_labels_mode: none_statement_slide
@@ -837,6 +841,91 @@ slides:
       rendered_image_path: renders/slide_05.png
       zero_text_overlap_or_clipping: true
       compound_word_linebreak_safe: true
+appendix_slides:
+- slide_id: slide_06
+  slide_number: 6
+  arc_stage: appendix
+  analytical_question: Khi nào cần chỉnh lại lịch ca?
+  target_stakeholder: Chị Ngọc Anh (Giám đốc vận hành)
+  layout_spec:
+    layout_type: data_table
+    upper_left_z_anchor: true
+    grid_alignment_verified: true
+  word_jobs:
+    takeaway_title:
+      text: Hai chỉ số cho biết khi nào phải chỉnh lại lịch ca.
+      token_count: 12
+      sentence_case_verified: true
+      active_verb_verified: true
+      color_tie_spans:
+      - substring: Hai chỉ số
+        color_hex: '#D95F02'
+        linked_series_or_category: chỉ số theo dõi
+    no_triple_headline_repetition_verified: true
+    direct_labels_mode: none_statement_slide
+    annotations:
+    - text: Lúc 14:00 năng lực còn 24 đơn/15 phút, vẫn đủ cho 22 đơn nhận vào.
+      target_panel_id: none
+      anchor_data_point: '-'
+      color_tie_spans: []
+    source_footnote: 'Nguồn: Số đơn và mô phỏng lịch ca đề xuất của Lá Chanh, quý 3 năm 2025.'
+  audience_need: Giám đốc vận hành cần biết khi nào quay lại lịch cũ trước khi phê duyệt.
+  table_spec:
+    g3_tradeoff_record:
+      selected_option_summary: Bảng hai chỉ số với ngưỡng, thời điểm và cách xử lý
+      shows: Theo dõi gì, khi nào và làm gì tiếp.
+      obscures: Khả năng vượt từng ngưỡng.
+      rejected_alternatives:
+      - Danh sách gạch đầu dòng
+    table_title: Theo dõi lịch ca mới
+    columns:
+    - col_id: check
+      header: Chỉ số
+      kind: text
+    - col_id: act_if
+      header: Can thiệp khi
+      kind: text
+    - col_id: when
+      header: Thời điểm
+      kind: text
+    - col_id: response
+      header: Cách xử lý
+      kind: text
+    rows:
+    - row_id: r_gate_1
+      cells:
+        check:
+          text: Tỷ lệ giao trễ giờ đỉnh
+        act_if:
+          text: Vẫn trên 10,6%
+        when:
+          text: Sau hai tuần
+        response:
+          text: Quay lại lịch ăn ca cũ và xem lại năng lực bếp
+    - row_id: r_gate_2
+      cells:
+        check:
+          text: Số đơn mỗi 15 phút lúc 18:00
+        act_if:
+          text: Vượt 56 đơn
+        when:
+          text: Hằng tuần trong mùa cao điểm
+        response:
+          text: Thêm một đầu bếp cho ca tối
+  claim_evidence_contract:
+    claimed_construct_in_title: ngưỡng chỉnh lại lịch ca
+    plotted_metric_on_chart: Ngưỡng, thời điểm và cách xử lý của từng chỉ số
+    strict_claim_match_verified: true
+    numeric_source_traceability_verified: true
+    rendered_png_qa:
+      rendered_image_path: renders/slide_06.png
+      zero_text_overlap_or_clipping: true
+      compound_word_linebreak_safe: true
+    audit_refs:
+    - constraints[1]
+    - flip_point
+    - gates[0]
+    - gates[1]
 g4_review_audit:
   status: agent_review_complete
   human_g4:

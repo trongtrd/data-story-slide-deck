@@ -1,6 +1,6 @@
 {
   "name": "data-story-slide-deck",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Stage-gated deck builder grounded in storytelling-with-data principles: grills for context, drafts a storyline, plans visuals, and compiles native editable PowerPoint charts with machine-checked data traceability.",
   "author": {
     "name": "Trong Truong"

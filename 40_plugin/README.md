@@ -50,6 +50,8 @@ python <plugin-root>/scripts/deckctl.py init --workspace ./my-deck          # in
 python <plugin-root>/scripts/deckctl.py validate --workspace ./my-deck
 python <plugin-root>/scripts/deckctl.py build --workspace ./my-deck [--live-reveal]
 python <plugin-root>/scripts/deckctl.py qa --workspace ./my-deck [--target presentation_live_reveal.pptx]   # writes renders/qa_status.json
+python <plugin-root>/scripts/deckctl.py draft --workspace ./my-deck   # checks and draws the planned charts before you approve G3
+python <plugin-root>/scripts/deckctl.py trace --workspace ./my-deck   # slides of a finished analysis: compares them with your source, sentence by sentence
 python <plugin-root>/scripts/deckctl.py stamp --artifact ./my-deck/artifacts/context_brief.md --gate G1 --approved-by "Your name"
 python <plugin-root>/scripts/deckctl.py smoke
 ```
@@ -59,7 +61,7 @@ python <plugin-root>/scripts/deckctl.py smoke
 - `skills/`: the seven skills.
 - `scripts/`: renderers, validator, and the `deckctl.py` CLI.
 - `contracts/`: artifact schemas and the workflow specification.
-- `knowledge/`: 87 knowledge cards the skills apply.
+- `knowledge/`: 93 knowledge cards the skills apply.
 - `examples/quickstart/`: an original sample deck.
 
 Contracts and knowledge are synced copies of the repository's `30_design/` and `20_knowledge/`. Edit those sources, not the copies.
@@ -74,15 +76,17 @@ Contracts and knowledge are synced copies of the repository's `30_design/` and `
 
 ## Status and limitations
 
-This is release `v0.1.0`. What has and has not been tested:
+This is release `v0.2.0`. The platform checks below were made on `v0.1.0` or its release candidates unless a row says otherwise; the install routes have not changed since. What has and has not been tested:
 
 | Area | Status | Detail |
 |---|---|---|
 | Evaluation suite and clean install | Verified | CI on Ubuntu, Windows and macOS (Python 3.12) |
 | PowerPoint 16 on Windows 11 | Verified | Six decks opened, edited, saved, reopened and exported; 37 of 37 native charts intact |
-| Agent runs | Partly | Three decks built end to end from a real survey report (two on Antigravity, one on ZCode); rubric scores of 9, 11 and 15 out of 20. See [`50_evals/README.md`](../50_evals/README.md). |
+| Agent runs | Partly | Six decks built end to end from a real survey report with a person at the gates: three on `v0.1.0` candidates (two on Antigravity, one on ZCode; 9, 11 and 15 out of 20) and three on `v0.2` development versions that start from a finished analysis (one on Codex, two on Antigravity; 16 out of 20 each). **The last additions have not been used by an agent in a real run:** drawing the plan before G3 (`deckctl.py draft`) and comparing source and slides (`deckctl.py trace`). They are covered by tests and by trials on copies of a real deck. See [`50_evals/README.md`](../50_evals/README.md). |
 | `claude plugin install` on a clean profile | Verified | Windows 11, Claude Code 2.1.280, fresh profiles (2026-12-02): `marketplace add https://github.com/trongtrd/data-story-slide-deck.git#marketplace` then `install` works 3 of 3 times: plugin 0.1.0 enabled with all seven skills. Adding the full repository fails on Windows with `EPERM` once it holds more than about 160 files, hence the one-file branch. Ubuntu, macOS and Windows on GitHub Actions, Claude Code 2.1.334, fresh `CLAUDE_CONFIG_DIR` (2026-12-03, manual workflow `claude-install`): the same two commands enable the plugin with all seven skills on each. |
 | Codex skill discovery | Verified | Windows 11, Codex CLI 0.162.1, fresh `CODEX_HOME` (2026-11-25): `codex plugin marketplace add trongtrd/data-story-slide-deck` and `codex plugin add data-story-slide-deck@data-story-slide-deck` install plugin 0.1.0, and all seven skills appear in the prompt Codex shows the model. |
+| Codex on Windows, sandboxed shell | Partly | A full deck built with the owner at the gates (2026-12-16). The sandbox refuses PowerPoint automation (`E_ACCESSDENIED`), so QA images come from LibreOffice and text frames are not measured; check every slide in PowerPoint yourself. LibreOffice is retried once with a local temporary folder and software drawing when its first run fails. The headless browser may not start, and HTML QA is then recorded as `not_run`. `doctor` reports Aptos as "not checked" when it cannot read the font folders. |
+| Antigravity on Windows, sandboxed shell | Partly | A full deck built with the owner at the gates (2026-12-16), all seven skills listed. The sandbox refuses PowerPoint automation and the headless browser does not start, so QA images come from LibreOffice, text frames and chart labels are not measured and HTML QA is `not_run`. Check every slide in PowerPoint yourself, or run `deckctl.py qa` in an ordinary terminal. |
 | PowerPoint on macOS, including QA rendering through it | Verified | Checked by the owner on `v0.1.0-rc2` (2026-12-09): decks open and edit in PowerPoint on a Mac, and the automation exports QA images through it. |
 | Projection on a real projector | Verified | Checked by the owner on `v0.1.0-rc2` (2026-12-09): a deck shown on a real projector. |
 | Excel's chart-data window on Windows | Verified | Windows 11, Microsoft 365 (2026-12-03): 26 of 26 native charts in three decks (English, Vietnamese, live reveal) took an edit in Excel's chart-data window, redrew from it, and kept it as native charts after save and reopen. Edits made through PowerPoint's automation interface, which opens the same window. Not tried on macOS. |
@@ -93,11 +97,13 @@ Some numbers in the rules (for example the title length limit) are project heuri
 
 - `build` requires approved G1–G3 artifacts and validates data before writing outputs. The bundled `smoke` command is a synthetic fixture and does not represent human approval. `smoke --keep` requires a new destination directory.
 - Markdown source references resolve a unique exact heading; text references resolve a unique exact evidence line. Numeric sign must match. Binary sources need a reviewed CSV/text extraction for machine verification.
+- A finished analysis goes in as text (`.md`, `.txt`, `.docx`, `.pdf`); redesigning an existing `.pptx` is not supported.
 - HTML is a secondary/experimental output; use PPTX as the primary acceptance target.
 
 - Language-specific title rules exist for English and Vietnamese only.
 - HTML decks are screenshot in Edge, Chrome or Chromium when one is installed; otherwise they get Pillow previews, which are not authoritative QA images.
 - QA images come from PowerPoint when it is installed; LibreOffice images can differ slightly from what PowerPoint shows.
+- The `.pptx` is written for PowerPoint. Opened directly in LibreOffice Impress, value labels of negative bars with interval whiskers sit on the bar; the QA images made through LibreOffice correct for this.
 
 ## License
 

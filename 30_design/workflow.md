@@ -2,7 +2,7 @@
 
 > **Phase:** P3 (`30_design/`)
 > **Status:** Locked Specification
-> **Governed By:** `D-001`, `D-008`, `D-009`, `D-010`, `D-011`, `D-012`, `D-013`, `D-015`, `PAT-AI-001`
+> **Governed By:** `D-001`, `D-008`, `D-009`, `D-010`, `D-011`, `D-012`, `D-013`, `D-015`, `D-131`, `PAT-AI-001`
 > **Knowledge Coverage:** 63/63 `accepted` Knowledge Cards in [`20_knowledge/INDEX.md`](../20_knowledge/INDEX.md)
 
 ---
@@ -15,7 +15,8 @@ Instead, our architecture operates in the **Middle Zones of Human–AI Collabora
 1. **Stateful Stage-Gated Progression (`D-001`, `D-010`):** The pipeline pauses at four explicit `Checkpoint Gates` (`G1`, `G2`, `G3`, `G4`), writing validated artifacts to disk so context never lives solely in ephemeral chat history.
 2. **Decision-Tree Frontier Grilling (`D-001`, `D-009`):** Agents read all uploaded documents and tabular datasets first, then interview the user in rounds of **at most 4 unblocked `Frontier Questions`**, each paired with a concrete **Recommended Answer**.
 3. **Format-Agnostic Upstream Planning (`D-008`):** Checkpoints `G1` through `G3` produce a single canonical `Slide Spec` (`slide_spec.yaml`). Downstream `Renderers` compile `slide_spec.yaml` into native editable PowerPoint (`.pptx`) or interactive web slides (`.html`) plus rendered slide PNGs (`renders/slide_*.png`) for visual inspection at `G4`.
-4. **Scoped Knowledge Injection (`PAT-AI-001`):** Rather than dumping all accepted cards into every prompt, each of the 7 skills loads only the exact `accepted` `Knowledge Cards` required for its stage.
+4. **Two Entries, One Pipeline (`PRIN-AI-005`, `D-131`):** A deck starts from raw material (`greenfield`) or from a finished analysis in text form (`entry: compile` in the brief). The gates are the same; with `compile` the deck carries the source's answer, conditions, numbers and ranking, and any correction is logged for the owner. `deckctl.py trace` compares the deck with the source at G1 (every statement), G2 (every comparison) and G4 (the final words) in `artifacts/source_trace.md` (`D-145`). Redesigning an approved `.pptx` is not supported.
+5. **Scoped Knowledge Injection (`PAT-AI-001`):** Rather than dumping all accepted cards into every prompt, each of the 7 skills loads only the exact `accepted` `Knowledge Cards` required for its stage.
 
 ---
 

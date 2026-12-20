@@ -19,12 +19,14 @@ Use `<user-deck-workspace>/`, outside the Data Story Slide Deck repository or in
 
 ```text
 inputs/      source reports and tables
-artifacts/   context_brief.md, storyline.md, slide_spec.yaml, review_report_g4.md
-renders/     slide_*.png, render_manifest.json, qa_status.json (live_reveal/, html/)
+artifacts/   context_brief.md, source_trace.md, storyline.md, g3_draft.yaml, slide_spec.yaml, review_report_g4.md
+renders/     slide_*.png, render_manifest.json, qa_status.json (live_reveal/, html/, g3_draft/)
 output/      presentation.pptx (primary), presentation.html (secondary)
 ```
 
 At least one source must be in `inputs/` (`D-012`); if the user pastes it in chat, save it to `inputs/source_report.md` first.
+
+**Two ways in (`PRIN-AI-005`, `D-131`):** raw material starts a new story; a finished analysis whose conclusions stand starts with `entry: compile` in the brief, and the deck keeps its answer, conditions, numbers and ranking. Both pass all four gates. Redesigning an approved `.pptx` is not supported yet: say so and ask for the report or data behind it; never rebuild the deck from its slides and call it a redesign.
 
 ## State machine
 
@@ -40,7 +42,7 @@ Inspect `artifacts/` and run the first rule that matches.
 
 **State 2 → `deck-storyline-builder` (G2).** Brief `status: approved`, and `storyline.md` missing, `checkpoint_g2_status: draft`, or any `g2_gate_audit.G2_*` not `pass`. Pass it `deck_language` and `language_rule_card` (`LANG-EN` or `LANG-VI`) from the brief (`D-011`). **Hard stop** until the user explicitly approves the arc and title sequence.
 
-**State 3 → `deck-visual-planner` (G3).** `checkpoint_g2_status: approved` and `checkpoint_g3_status: pending`. It presents 2–3 options per data slide with Shows vs Obscures. `slide_spec.yaml` is written by `deck-builder` after G3; any spec on disk is validated against the full G4 schema (`D-040`). Advance when the user confirms or adjusts the options.
+**State 3 → `deck-visual-planner` (G3).** `checkpoint_g2_status: approved` and `checkpoint_g3_status: pending`. It presents 2–3 options per data slide with Shows vs Obscures and a drawn draft of each selected chart and table (`D-144`). `slide_spec.yaml` is written by `deck-builder` after G3; any spec on disk is validated against the full G4 schema (`D-040`). Advance when the user confirms or adjusts the options.
 
 **State 4 → `deck-builder`.** `checkpoint_g3_status: approved`, and the spec is incomplete or `renders/` / `output/` are missing or stale for it. Pass the active `LANG-*` card. Hand the result straight to `deck-reviewer`.
 
@@ -67,6 +69,7 @@ Inspect `artifacts/` and run the first rule that matches.
    - null or non-significant results on key variables, and where each is reported (`evidence_ledger`);
    - every number a title states in words or digits ("two-fifths", "28%") beside the value the chart plots (`D-043`);
    - estimates compared across models, reference groups or scales;
-   - recommendations or actions the data did not test;
+   - recommendations or actions the data did not test, and for a decision deck the strongest alternative, the flip point and any title stating the low or high case (`decision_audit`, `PAT-STR-005`);
+   - with `entry: compile`, every critical unit left out or whose wording moved away from the source, every logged correction, any change of measure, any ranking its own numbers support weakly, and any unit the source shows in a figure that the deck shows without it or in another form (`PRIN-AI-005`, `D-134`);
    - anything only self-attested (render inspection, claim match), and every validator warning still open.
    Say "none found" for an empty item rather than dropping it. The digest informs; it never replaces the owner's explicit approval words.

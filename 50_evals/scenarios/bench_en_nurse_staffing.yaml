@@ -91,6 +91,17 @@ datasets:
       - [Outpatient, 2, 2]
 
 storyline:
+  decision_audit:  # PAT-STR-005 (D-129)
+    constraints:
+      - {item: Open weekend shifts must not rise, kind: constraint, effect: 'Met: open weekend shifts fall from 17 to 15 across the three units.', value: 15, basis: '5 + 8 + 2 open shifts under unit-based staffing (weekend.csv).', placement: main}
+      - {item: Cost of moving to unit-based staffing, kind: cost, effect: Not in the inputs; asked the owner before G2., open_question: true, placement: appendix}
+    strongest_alternative: {option: Keep rotation for experienced nurses and fix teams for new graduates only, result: The inputs do not price a cohort-only change; slide 7 keeps cross-training through planned cross-unit shifts., open_question: true, placement: main}
+    flip_point: {input: Cost of the change, open_question: true, basis: 'The inputs carry no cost of the change, so the point where the savings stop covering it is open.', placement: appendix}
+    range: {metric: 'Annual saving ($M)', low: 2.6, base: 4.3, high: 4.3, basis: 'Base 2.6 + 1.7; low keeps the agency saving only; no input supports a higher case.', placement: main}
+    gates_placement: appendix
+    gates:
+      - {metric: 'Critical Care new-graduate first-year turnover (%)', threshold: 14, when: After twelve months, response: Review unit-based staffing in Critical Care., basis: The pre-rotation level., placement: appendix}
+      - {metric: 'Agency nurse spend avoided ($M a year)', threshold: 1.3, when: After six months, response: Pause the roll-out to the remaining units., basis: Half of the modelled 2.6., placement: appendix}
   tension: A uniform rotation meant to keep nurses flexible is costing new nurses their footing — and the hospital its agency and turnover budget.
   withheld: 5
   pruned:
@@ -121,6 +132,7 @@ slides:
     layout: statement_or_transition
     title: Every nursing unit follows one monthly rotation today.
     tie: [one monthly rotation]
+    tie_link: Monthly rotation
     pass1: Since January 2024 every nurse in every unit has rotated to a different unit each month under one uniform policy.
     question: How are nurses assigned to units today?
     stakeholder: Executive Leadership Team
@@ -135,6 +147,7 @@ slides:
     layout: one_sided_right_text
     title: Outpatient nurses see more patients when teams stay together.
     tie: [see more patients]
+    tie_link: Fixed team (pilot clinics)
     pass1: Our outpatient pilot clinics that kept their nursing teams together saw noticeably more patients per nurse shift than clinics on rotation.
     question: Does team stability change outpatient throughput?
     stakeholder: Dr. Lena Okafor (CNO)
@@ -168,6 +181,7 @@ slides:
     layout: small_multiples_grid
     title: Competency scores fell for new-graduate nurses after rotation began.
     tie: [new-graduate nurses]
+    tie_link: New graduate
     pass1: When we compare competency assessments before and after the rotation policy, new-graduate nurses declined in every unit while experienced nurses held steady.
     question: Which nurses' competency changed after rotation began?
     stakeholder: Dr. Lena Okafor (CNO)
@@ -224,6 +238,7 @@ slides:
     layout: small_multiples_grid
     title: First-year turnover nearly doubled in Critical Care after rotation.
     tie: [nearly doubled in Critical Care]
+    tie_link: New graduate
     pass1: First-year turnover among new nurses has risen sharply since the rotation started, and Critical Care has almost doubled.
     question: Where did first-year turnover change after rotation began?
     stakeholder: Tomás Reyes (CFO)
@@ -276,14 +291,16 @@ slides:
   - arc: falling_action
     layout: one_sided_right_text
     title: Unit-based staffing would save about $4.3M a year.
+    audit_refs: [range]  # D-130
     tie: [about $4.3M a year]
+    tie_link: Unit-based staffing (modeled)
     pass1: Our finance model suggests that moving to unit-based staffing would save roughly four point three million dollars every year.
     question: What would unit-based staffing save each year?
     stakeholder: Tomás Reyes (CFO)
     chart_title: Modeled annual savings from unit-based staffing ($M)
     labels_mode: bar_values
     annotations:
-      - {text: $2.6M comes from fewer agency nurses and $1.7M from replacing fewer leavers., tie: [fewer agency nurses], anchor: Unit-based staffing}
+      - {text: $2.6M comes from fewer agency nurses and $1.7M from replacing fewer leavers., tie: [fewer agency nurses], anchor: Unit-based staffing, tie_link: Agency spend avoided}
     rec: {text: Book the agency savings in the FY2026 nursing budget.}
     footnote: 'Source: Northvale finance model of unit-based staffing, FY2026.'
     g3: {selected: Single stacked column with a total label, shows: The two savings components and their sum., obscures: Monthly phasing of savings., rejected: [Waterfall from current to proposed cost]}
@@ -303,14 +320,16 @@ slides:
   - arc: falling_action
     layout: one_sided_right_text
     title: Weekend coverage holds steady under unit-based staffing.
+    audit_refs: ['constraints[0]']
     tie: [holds steady]
+    tie_link: Emergency
     pass1: Operations modeled the weekend schedule and found that open weekend shifts would stay the same or improve slightly with unit-based staffing.
     question: Will weekend shifts go unfilled without rotation?
     stakeholder: Victor Mensah (Director of Operations)
     chart_title: Open weekend shifts per month, current rotation vs. modeled unit-based staffing
     labels_mode: bar_values
     annotations:
-      - {text: Open weekend shifts stay flat or fall by one in every unit; Emergency stays the hardest to fill., tie: [stay flat], anchor: Emergency}
+      - {text: Open weekend shifts fall from 17 to 15 a month in total; Emergency stays the hardest to fill., tie: [fall from 17 to 15], anchor: Emergency}
     rec: {text: Keep the weekend float pool for Emergency only.}
     footnote: 'Source: Northvale operations scheduling model, FY2026.'
     g3: {selected: Slopegraph of current vs. modeled open shifts by unit, shows: Flat or falling lines in every unit., obscures: Week-to-week variation., rejected: [Grouped columns (heavy ink for small gaps)]}
@@ -331,6 +350,7 @@ slides:
     layout: statement_or_transition
     title: Approve unit-based staffing to stop the turnover and agency drain.
     tie: [Approve unit-based staffing]
+    tie_link: Unit-based staffing
     pass1: We are asking the leadership team to approve unit-based staffing so that we stop losing new nurses and paying for agency cover.
     question: What decision do we need today?
     stakeholder: Grace Adeyemi (CEO) and the Executive Leadership Team
@@ -344,3 +364,22 @@ slides:
       - {title: 'Step 3: Track the savings', description: Report agency spend and first-year turnover monthly against the $4.3M target.}
     footnote: 'Source: Northvale nursing workforce review, FY2026.'
     claim: {construct: approval of unit-based staffing, metric: Decision request (no chart)}
+
+  - arc: appendix
+    layout: data_table
+    title: Two checks within a year show whether the new staffing works.
+    audit_refs: ['gates[0]', 'gates[1]']
+    tie: [Two checks]
+    tie_link: decision checks
+    pass1: The leadership team can approve now and still correct course, because turnover and agency spend are each checked within a year.
+    question: How will we know the change is working?
+    stakeholder: Tomás Reyes (CFO)
+    audience_need: The CFO needs to know when the roll-out would pause before approving it.
+    footnote: 'Source: Northvale HR records and savings model, FY2026.'
+    g3: {selected: 'Table of the two checks with threshold, date and response', shows: 'What is checked, when and what happens next.', obscures: How likely each threshold is to be crossed., rejected: [Bulleted list]}
+    claim: {construct: checks on turnover and agency spend, metric: 'Threshold, date and response per check'}
+    gate_table:
+      title: Checks on unit-based staffing
+      checks:
+        - {check: New-graduate turnover in Critical Care, act_if: Still above 14%}
+        - {check: Agency spend avoided, act_if: Under $1.3M a year}

@@ -240,6 +240,13 @@ properties:
     items:
       $ref: "#/$defs/Slide"
 
+  # D-128 / PAT-VIS-016: numbers the deck computes (projections, sizing, savings), each built from traced drivers
+  estimates:
+    type: array
+    default: []
+    items:
+      $ref: "#/$defs/Estimate"
+
   # ----------------------------------------------------------------------------
   # 4. CHECKPOINT G4 ADVERSARIAL AUDIT & SKEPTIC STRESS-TEST (CHK-REV-002)
   # ----------------------------------------------------------------------------
@@ -419,6 +426,9 @@ $defs:
           emphasis_reason:
             type: string
             description: "D-063: why a slide other than a divider or the closing decision slide is a key slide (at most two such slides per deck)."
+          parallel_set:
+            type: string
+            description: "D-125 (PAT-DSN-009): optional id shared by slides meant to be compared side by side (same form, same conclusion device); slides in one set are not warned for repeating a device three times in a row. Set at G3 by deck-visual-planner, never inferred."
           section_number:
             type: integer
             minimum: 1
@@ -511,6 +521,10 @@ $defs:
                 anchor_end_data_point:
                   type: string
                   description: "D-073 / PAT-VIS-012: optional end of a span (a period or run of categories) that starts at `anchor_data_point`; a later category of the same panel. The note then marks the whole span."
+                marker:
+                  type: integer
+                  minimum: 1
+                  description: "D-127 / PAT-VIS-017: optional number (1-3) of a numbered mark on a single-series bar chart: a dot at the end of the `anchor_data_point` bar, or a dashed outline from it to `anchor_end_data_point`. The text stays a side item carrying the same number; numbers run 1, 2, 3 in annotation order, one per part. Elsewhere the number is dropped and the validator warns."
                 color_tie_spans:
                   type: array
                   items:
@@ -615,6 +629,10 @@ $defs:
           reading_note:
             type: string
             description: "One short sentence the reader needs to read the chart correctly (unit, base, coverage). Rendered as 'Note:' / 'Lưu ý:' directly above the source in footnote styling, never as a card. Max 25 words (EN) / 35 syllables (VI). Material limitations go to the title, chart title, or an annotation."
+
+          basis_line:
+            type: string
+            description: "D-128 / PAT-VIS-016: on a slide that shows an estimate, how it is built, naming every driver's `value_label` with the operators between them (e.g. '40 stores × 2.5 million VND × 12 months'). Rendered as 'Basis:' / 'Cơ sở:' in footnote styling above the reading note."
 
       # ------------------------------------------------------------------------
       # C. VISUAL & NATIVE CHART SPECIFICATION (PRIN-VIS-002, PAT-VIS-001..002, PAT-DSN-002..003, G4.4–G4.7, G4.10)
@@ -836,9 +854,37 @@ $defs:
           answers_primary_question:
             type: boolean
             description: "D-119: true on the one slide whose estimate answers the brief's primary_research_question. Its estimate may be focal when not significant, with its interval drawn and a title that states the uncertainty."
+          audit_refs:
+            type: array
+            uniqueItems: true
+            items:
+              type: string
+              pattern: '^(strongest_alternative|flip_point|range|(constraints|gates)\[\d+\])$'
+            description: "D-130 / PAT-STR-005: findings of the storyline's `decision_audit` this slide shows, by name ('strongest_alternative', 'flip_point', 'range', 'constraints[0]', 'gates[1]'; indexes start at 0). Every finding placed main or appendix, except an open question, is named on a slide in that part of the deck that shows its number; warnings only."
           comparison_valid_reason:
             type: string
             description: "D-040: why estimates compared on this slide are comparable (same model and scale, or a formal test of the difference). Needed when they come from different models, columns or reference groups."
+          source_figure_dropped:
+            type: string
+            description: "D-134 / PRIN-AI-005: with `entry: compile`, why this slide shows a decision unit without the figure the source shows it in (`decision_units[].source_figure`), as the owner saw it at G3 (e.g. 'owner has no data behind Figure 3'). Without it, a unit with a source figure on slides with no chart, table, diagram or image is warned."
+          plan_change:
+            type: string
+            description: "D-138: what this slide changed from the G3 plan the owner approved (title, chart family, layout, values or cards shown) and the owner's own words accepting it. A change of cards is cleared only when this text mentions the card, callout or strip (D-143). Written only after the owner saw the change; without it the difference is warned."
+          estimates_left_out:
+            type: object
+            required: [count, significant, reason]
+            properties:
+              count:
+                type: integer
+                minimum: 0
+                description: "Estimates of the cited source table that no slide shows."
+              significant:
+                type: integer
+                minimum: 0
+                description: "How many of them are significant in the source."
+              reason:
+                type: string
+            description: "D-142: for a chart that shows at least half the estimates of a source table with p-values: what was left out of the deck and why. The validator recounts both numbers, also for a smaller selection that records them; without it, significant estimates left out are warned."
           rendered_png_qa:
             type: object
             required:
@@ -1225,9 +1271,14 @@ $defs:
             - category
             - value
             - is_forecast
-            - source_cell_ref
+          anyOf:
+            - required: [source_cell_ref]
+            - required: [estimate_id]
           properties:
             category: { type: string }
+            estimate_id:
+              type: string
+              description: "D-128 / PAT-VIS-016: the `estimates[]` entry this point shows; it stands in for `source_cell_ref` (the estimate's drivers carry the tracing)."
             value: { type: number }
             formatted_label:
               type: string
@@ -1356,6 +1407,9 @@ $defs:
       summary_row:
         $ref: "#/$defs/TableRow"
         description: "Optional total or average row, drawn bold with a rule above; label it in the key column."
+      sensitivity_for:
+        type: string
+        description: "D-128 / PAT-VIS-016: makes this table the driver table of an `estimates[]` entry: one row per driver (`row_id` = `driver_id`), number columns `low`, `high`, `result_low` and `result_high`, rows ordered by swing (largest first), the first row the one focal row."
       focal:
         type: object
         required: [kind]
@@ -1683,6 +1737,45 @@ $defs:
                 source_cell_ref: { type: string, description: "Required when the node shows a number." }
                 aggregation: { type: string, enum: ["sum", "mean", "min", "max", "diff"] }
 
+  Estimate:
+    type: object
+    required: [estimate_id, value, formula, drivers, assumptions]
+    description: "D-128 / PAT-VIS-016: a number the deck computes from its drivers; the validator recomputes `formula` and the driver table."
+    properties:
+      estimate_id: { type: string, pattern: "^[a-z][a-z0-9_]*$" }
+      label: { type: string, description: "What the estimate is, e.g. 'Annual saving of the pilot'." }
+      value: { type: number, description: "The estimate in the unit the slides show it in." }
+      formula:
+        type: string
+        description: "Arithmetic over driver ids and numbers: + - * / and brackets only, e.g. 'stores * saving_per_store * months'."
+      assumptions:
+        type: array
+        minItems: 1
+        items: { type: string }
+        description: "What the estimate takes as given (each a short sentence)."
+      drivers:
+        type: array
+        minItems: 1
+        items:
+          type: object
+          required: [driver_id, label, value]
+          properties:
+            driver_id: { type: string, pattern: "^[a-z][a-z0-9_]*$" }
+            label: { type: string }
+            value: { type: number }
+            value_label: { type: string, description: "The value as the basis line shows it (quote it in YAML)." }
+            source_cell_ref: { type: string, description: "Traced like a data point when the value comes from inputs/." }
+            aggregation: { type: string, enum: ["sum", "mean", "min", "max", "diff"] }
+            source_unit_factor: { type: number }
+            basis: { type: string, description: "Where an assumed value comes from, when no input holds it." }
+            range:
+              type: object
+              required: [low, high, basis]
+              properties:
+                low: { type: number }
+                high: { type: number }
+                basis: { type: string, description: "Why the range runs from low to high." }
+
   MatrixAxis:
     type: object
     required: [title, low_label, high_label]
@@ -1713,6 +1806,9 @@ $defs:
       source_cell_ref:
         type: string
         description: "Same forms and machine check as data_points[].source_cell_ref."
+      estimate_id:
+        type: string
+        description: "D-128 / PAT-VIS-016: the `estimates[]` entry this cell shows, in place of `source_cell_ref`; on a driver table, the result columns name the estimate they recompute."
       aggregation:
         type: string
         enum: ["sum", "mean", "min", "max", "diff"]

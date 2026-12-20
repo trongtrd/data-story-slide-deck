@@ -112,8 +112,33 @@ try {
   if ($env:PAI_BOUNDS) {
     # D-113: the ink box of every text frame after wrapping, and the text of each line
     $frames = New-Object System.Collections.Generic.List[object]
+    $labels = New-Object System.Collections.Generic.List[object]
     foreach ($s in $pres.Slides) {
+      $chartIndex = -1
       foreach ($sh in $s.Shapes) {
+        if ($sh.HasChart) {
+          # D-137: value labels and bars of clustered bar charts (51 column, 57 bar), in points inside the chart
+          $chartIndex++
+          try {
+            $c = $sh.Chart
+            if ($c.ChartType -eq 51 -or $c.ChartType -eq 57) {
+              for ($q = 1; $q -le $c.SeriesCollection().Count; $q++) {
+                $ser = $c.SeriesCollection($q); $vals = @($ser.Values)
+                for ($k = 1; $k -le $vals.Count; $k++) {
+                  $pt = $ser.Points($k)
+                  if ($null -ne $vals[$k - 1] -and $pt.HasDataLabel) {
+                    $d = $pt.DataLabel
+                    $labels.Add([pscustomobject]@{
+                      slide_index = $s.SlideIndex; chart = $chartIndex; series = $q - 1; point = $k - 1
+                      horizontal = ($c.ChartType -eq 57); value = [double]$vals[$k - 1]; text = $d.Text
+                      label = @($d.Left, $d.Top, $d.Width, $d.Height); bar = @($pt.Left, $pt.Top, $pt.Width, $pt.Height)
+                    })
+                  }
+                }
+              }
+            }
+          } catch { $labels.Add([pscustomobject]@{ slide_index = $s.SlideIndex; chart = $chartIndex; unread = "$_" }) }
+        }
         $items = @($sh)
         if ($sh.Type -eq 6) { $items = @($sh.GroupItems) }
         foreach ($x in $items) {
@@ -132,7 +157,7 @@ try {
         }
       }
     }
-    $out = [pscustomobject]@{ slide_width_pt = $pres.PageSetup.SlideWidth; slide_height_pt = $pres.PageSetup.SlideHeight; frames = $frames.ToArray() }
+    $out = [pscustomobject]@{ slide_width_pt = $pres.PageSetup.SlideWidth; slide_height_pt = $pres.PageSetup.SlideHeight; frames = $frames.ToArray(); chart_labels = $labels.ToArray() }
     [IO.File]::WriteAllText($env:PAI_BOUNDS, ($out | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding($false)))
   }
   Write-Output ('Microsoft PowerPoint ' + $app.Version)
@@ -184,6 +209,98 @@ def convert_with_powerpoint(pptx_path: Path, out_dir: Path, timeout_s: int = 300
 RAW_BOUNDS_NAME = "raw_text_bounds.json"
 
 
+def charts_by_slide(prs: Any) -> Dict[int, List[Any]]:
+    """Charts of each slide (1-based) in shape order, the order PowerPoint lists them in."""
+    return {n: [sh.chart for sh in s.shapes if getattr(sh, "has_chart", False) and sh.has_chart] for n, s in enumerate(prs.slides, 1)}
+
+
+def _series_parts(ser: Any) -> Tuple[Dict[int, float], Dict[int, Any]]:
+    """Cached values and custom data labels of a chart series, by point index."""
+    from pptx.oxml.ns import qn
+
+    values = {}
+    for pt in ser.iterfind(f"{qn('c:val')}//{qn('c:pt')}"):
+        try:
+            values[int(pt.get("idx"))] = float(pt.findtext(qn("c:v")))
+        except (TypeError, ValueError):
+            continue
+    labels = {int(d.find(qn("c:idx")).get("val")): d for d in ser.iterfind(f"{qn('c:dLbls')}/{qn('c:dLbl')}")}
+    return values, labels
+
+
+def libreoffice_copy(pptx_path: Path, out_dir: Path) -> Path:
+    """The deck LibreOffice should draw (D-137). PowerPoint mirrors a data label's manual offset on a clustered bar with
+    a negative value and LibreOffice does not, so those offsets are turned round in a temporary copy. Returns the deck
+    itself when there is nothing to turn."""
+    from pptx import Presentation
+    from pptx.oxml.ns import qn
+
+    prs = Presentation(str(pptx_path))
+    turned = 0
+    for charts in charts_by_slide(prs).values():
+        for chart in charts:
+            for bars in chart._chartSpace.iter(qn("c:barChart")):
+                grouping = bars.find(qn("c:grouping"))
+                if grouping is not None and grouping.get("val") != "clustered":
+                    continue
+                for ser in bars.iterfind(qn("c:ser")):
+                    values, labels = _series_parts(ser)
+                    for idx, label in labels.items():
+                        if values.get(idx, 0.0) >= 0:
+                            continue
+                        for axis in label.xpath("./c:layout/c:manualLayout/c:x | ./c:layout/c:manualLayout/c:y"):
+                            if float(axis.get("val")):
+                                axis.set("val", f"{-float(axis.get('val')):.5f}")
+                                turned += 1
+    if not turned:
+        return pptx_path
+    folder = out_dir / "lo_copy"
+    folder.mkdir(parents=True, exist_ok=True)
+    copy = folder / pptx_path.name
+    prs.save(str(copy))
+    return copy
+
+
+def normalise_chart_labels(raw: Any, pptx_path: Path, title_first: bool) -> Tuple[List[Dict[str, Any]], int]:
+    """Outside-end value labels of clustered bars with the whisker beyond each bar end, and how many charts PowerPoint
+    could not read (D-137)."""
+    from pptx import Presentation
+    from pptx.oxml.ns import qn
+
+    items = [raw] if isinstance(raw, dict) else list(raw or [])
+    if not items:
+        return [], 0
+    charts = charts_by_slide(Presentation(str(pptx_path)))
+    out: List[Dict[str, Any]] = []
+    unread = 0
+    for item in items:
+        if item.get("unread"):
+            unread += 1
+            continue
+        try:
+            ser = charts[item["slide_index"]][item["chart"]].plots[0].series[item["series"]]._element
+        except (KeyError, IndexError):
+            unread += 1
+            continue
+        _, labels = _series_parts(ser)
+        pos = labels[item["point"]].find(qn("c:dLblPos")) if item["point"] in labels else None
+        if pos is None or pos.get("val") != "outEnd":
+            continue
+        value = float(item["value"])
+        side = "c:plus" if value >= 0 else "c:minus"
+        reach = 0.0
+        for pt in ser.iterfind(f"{qn('c:errBars')}/{qn(side)}//{qn('c:pt')}"):
+            if int(pt.get("idx")) == item["point"]:
+                reach = float(pt.findtext(qn("c:v")))
+        n = int(item["slide_index"])
+        out.append({
+            "slide_number": n - 1 if title_first else n, "text": str(item.get("text", "")), "value": value,
+            "horizontal": bool(item.get("horizontal")), "whisker": reach,
+            "label": [round(float(v), 1) for v in item["label"]], "bar": [round(float(v), 1) for v in item["bar"]],
+        })
+    return out, unread
+
+
 def normalise_text_bounds(raw_path: Path, pptx_path: Path, title_first: bool) -> Optional[Dict[str, Any]]:
     """Turn PowerPoint's raw dump into `text_bounds.json`: slide numbers as in the spec, values rounded to 0.1 pt so
     a re-render of the same deck gives the same file, and the hash of the measured .pptx (D-113)."""
@@ -207,12 +324,15 @@ def normalise_text_bounds(raw_path: Path, pptx_path: Path, title_first: bool) ->
             "ink": [round(float(v), 1) for v in (f.get("ink") or [])],
             "lines": [str(x) for x in lines],
         })
+    chart_labels, unread = normalise_chart_labels(raw.get("chart_labels"), pptx_path, title_first)
     return {
         "measured_by": "Microsoft PowerPoint (TextFrame2.TextRange bounds)",
         "pptx_sha256": file_sha256(pptx_path),
         "slide_width_pt": round(float(raw.get("slide_width_pt", 960)), 1),
         "slide_height_pt": round(float(raw.get("slide_height_pt", 540)), 1),
         "frames": out,
+        "chart_labels": chart_labels,
+        "charts_not_measured": unread,
     }
 
 
@@ -225,26 +345,40 @@ def read_spec_digest_from_pptx(pptx_path: Path) -> Optional[str]:
 
 
 def convert_pptx_to_pdf(soffice: str, pptx_path: Path, out_dir: Path, timeout_s: int = 240) -> Path:
-    """Convert with an isolated LibreOffice profile so a running desktop instance cannot block the job."""
+    """Convert with an isolated LibreOffice profile so a running desktop instance cannot block the job. A failed first
+    attempt is retried once the way a sandboxed agent got it to work (run 5 §5.5): the console binary on Windows, a
+    temporary folder inside `out_dir`, and no hardware-accelerated drawing."""
     profile_dir = out_dir / "lo_profile"
     profile_dir.mkdir(parents=True, exist_ok=True)
-    cmd = [
-        soffice,
-        f"-env:UserInstallation={profile_dir.resolve().as_uri()}",
-        "--headless",
-        "--norestore",
-        "--convert-to",
-        "pdf",
-        "--outdir",
-        str(out_dir),
-        str(pptx_path),
-    ]
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s)
     pdf_path = out_dir / (pptx_path.stem + ".pdf")
+
+    def attempt(exe: str, env: Optional[Dict[str, str]]) -> subprocess.CompletedProcess:
+        cmd = [
+            exe,
+            f"-env:UserInstallation={profile_dir.resolve().as_uri()}",
+            "--headless",
+            "--norestore",
+            "--convert-to",
+            "pdf",
+            "--outdir",
+            str(out_dir),
+            str(pptx_path),
+        ]
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_s, env=env)
+
+    proc = attempt(soffice, None)
     if proc.returncode != 0 or not pdf_path.exists():
-        raise RuntimeError(
-            f"LibreOffice conversion failed (exit {proc.returncode}).\nstdout: {proc.stdout.strip()}\nstderr: {proc.stderr.strip()}"
-        )
+        first = proc
+        local_tmp = out_dir / "lo_tmp"
+        local_tmp.mkdir(parents=True, exist_ok=True)
+        env = dict(os.environ, TMP=str(local_tmp), TEMP=str(local_tmp), TMPDIR=str(local_tmp), SAL_DISABLESKIA="1", SAL_DISABLEGL="1")
+        console = Path(soffice).with_suffix(".com")
+        proc = attempt(str(console) if os.name == "nt" and console.is_file() else soffice, env)
+        if proc.returncode != 0 or not pdf_path.exists():
+            raise RuntimeError(
+                f"LibreOffice conversion failed (exit {first.returncode}, then {proc.returncode} on the retry with a local "
+                f"temporary folder and software drawing).\nstdout: {proc.stdout.strip()}\nstderr: {proc.stderr.strip()}"
+            )
     return pdf_path
 
 
@@ -317,7 +451,7 @@ def render_qa_pngs(
                     pdf_path, version = convert_with_powerpoint(pptx_path, Path(tmp))
                     source = POWERPOINT_RENDER_SOURCE
                 else:
-                    pdf_path, version, source = convert_pptx_to_pdf(exe, pptx_path, Path(tmp)), soffice_version(exe), RENDER_SOURCE
+                    pdf_path, version, source = convert_pptx_to_pdf(exe, libreoffice_copy(pptx_path, Path(tmp)), Path(tmp)), soffice_version(exe), RENDER_SOURCE
                 title_first = opens_on_title_slide(pptx_path)
                 pngs = rasterize_pdf(pdf_path, png_dir, width_px, title_first=title_first)
                 bounds = normalise_text_bounds(Path(tmp) / RAW_BOUNDS_NAME, pptx_path, title_first) if name == "powerpoint" else None

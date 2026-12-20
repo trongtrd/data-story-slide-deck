@@ -4,7 +4,8 @@ Content digests shared by renderers, the validator, and the eval suite (`40_plug
 
 A digest of the parsed `slide_spec.yaml` (not of the file bytes) is embedded in every compiled
 deck and render manifest, so stale `.pptx`/`.png` outputs are detected regardless of YAML
-formatting or line endings (`D-020`).
+formatting or line endings (`D-020`). It leaves out the review results, which are written after
+the build and draw nothing (`deck_digest`, `D-146`).
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional, Tuple
 
 SPEC_DIGEST_PREFIX = "slide_spec_sha256:"
 
@@ -43,15 +44,32 @@ FINISH_FREE_KEYS = ("finish",)                      # the design layer's adjustm
 QA_RESULT_KEYS = ("g4_review_audit", "rendered_png_qa")  # generated QA results, rewritten by every render
 
 
+def without_keys(node: Any, keys: Tuple[str, ...]) -> Any:
+    """A copy of the spec without these keys, at any depth."""
+    if isinstance(node, dict):
+        return {k: without_keys(v, keys) for k, v in node.items() if k not in keys}
+    if isinstance(node, list):
+        return [without_keys(v, keys) for v in node]
+    return node
+
+
 def content_view(node: Any) -> Any:
     """The spec without its finish blocks and generated QA results."""
-    if isinstance(node, dict):
-        return {k: content_view(v) for k, v in node.items() if k not in FINISH_FREE_KEYS + QA_RESULT_KEYS}
-    if isinstance(node, list):
-        return [content_view(v) for v in node]
-    return node
+    return without_keys(node, FINISH_FREE_KEYS + QA_RESULT_KEYS)
 
 
 def content_digest(spec: Any) -> str:
     """SHA-256 of the spec's SWD content; a finish pass that changes it is rejected (D-080 §6, D-090)."""
     return spec_sha256(content_view(spec))
+
+
+def deck_digest(spec: Any) -> str:
+    """D-146: the digest a compiled deck carries. The finish blocks count, because they change the slides; the review
+    results and the owner's decision do not, so recording them never makes an accepted deck stale."""
+    return spec_sha256(without_keys(spec, QA_RESULT_KEYS))
+
+
+def deck_matches_spec(recorded: Optional[str], spec: Any) -> bool:
+    """True when a deck or render manifest with this digest was made from the current slides. Decks built before D-146
+    carry the digest of the whole spec, which is stricter, so it stays valid."""
+    return bool(recorded) and recorded in (deck_digest(spec), spec_sha256(spec))

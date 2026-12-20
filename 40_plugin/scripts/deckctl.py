@@ -7,6 +7,7 @@ One command for every skill step, runnable from any deck workspace on Windows, m
   deckctl.py doctor                                   check Python, packages, slide renderer (PowerPoint or LibreOffice), fonts, plugin files
   deckctl.py init     --workspace W                   create inputs/ artifacts/ renders/ output/
   deckctl.py validate --workspace W [--json]          G1–G4 contract + SWD checks (validate_spec.py)
+  deckctl.py draft    --workspace W                   check and draw artifacts/g3_draft.yaml before the owner approves G3 (D-144)
   deckctl.py stamp    --artifact F --gate G1|G2|G3 --approved-by NAME   record a user approval (D-021)
   deckctl.py build    --workspace W [--live-reveal]   compile .pptx + .html, then QA renders from the .pptx
                                                       (a .pptx edited since the last build is kept as *.edited-<time>.pptx first)
@@ -88,8 +89,35 @@ def ensure_runtime() -> None:
 # ==============================================================================
 
 
-def aptos_font_found() -> Optional[str]:
-    """D-080 §4: where Aptos is installed (system or user fonts, or Microsoft 365's cloud-font cache), or None."""
+def registered_aptos() -> Optional[str]:
+    """Windows: Aptos as registered in the system or user font list (file anywhere, e.g. installed by Office), or None."""
+    try:
+        import winreg
+    except ImportError:
+        return None
+    for root, label in ((winreg.HKEY_LOCAL_MACHINE, "system font list"), (winreg.HKEY_CURRENT_USER, "user font list")):
+        try:
+            with winreg.OpenKey(root, r"Software\Microsoft\Windows NT\CurrentVersion\Fonts") as key:
+                i = 0
+                while True:
+                    try:
+                        name, value, _ = winreg.EnumValue(key, i)
+                    except OSError:
+                        break
+                    if str(name).lower().startswith("aptos"):
+                        return f"the {label} ({value})"
+                    i += 1
+        except OSError:
+            continue
+    return None
+
+
+def aptos_font_lookup() -> Tuple[Optional[str], List[str]]:
+    """D-080 §4: where Aptos is installed (the Windows font lists, system or user font folders, or Microsoft 365's
+    cloud-font cache), or None; plus the folders that exist but could not be read (a sandboxed agent, run 5 §5.6)."""
+    registered = registered_aptos()
+    if registered:
+        return registered, []
     home = Path.home()
     local = Path(os.environ.get("LOCALAPPDATA", home / "AppData" / "Local"))
     places = [
@@ -100,16 +128,21 @@ def aptos_font_found() -> Optional[str]:
         home / "Library" / "Group Containers" / "UBF8T346G9.Office" / "FontCache" / "4" / "CloudFonts",
         Path("/usr/share/fonts"), Path("/usr/local/share/fonts"), home / ".fonts", home / ".local" / "share" / "fonts",
     ]
+    unread: List[str] = []
     for place in places:
         try:
             if not place.is_dir():
                 continue
             for hit in place.rglob("*"):
                 if hit.name.lower().startswith("aptos"):
-                    return str(hit.parent if hit.is_file() else hit)
+                    return str(hit.parent if hit.is_file() else hit), []
         except OSError:
-            continue
-    return None
+            unread.append(str(place))
+    return None, unread
+
+
+def aptos_font_found() -> Optional[str]:
+    return aptos_font_lookup()[0]
 
 
 def doctor() -> int:
@@ -174,12 +207,17 @@ def doctor() -> int:
     except Exception as exc:  # optional: previews only
         checks.append(("Unicode font for previews (optional)", "OK", f"not found ({exc}); previews disabled"))
 
-    aptos = aptos_font_found()
-    checks.append((
-        "Aptos font (Editorial decks)", "OK" if aptos else "WARN",
-        f"found in {aptos}" if aptos else "not found: Editorial decks name Aptos Display and Aptos, and PowerPoint will substitute another "
-        "face and shift line breaks; install Microsoft 365 fonts, or set `typography.font_family: Arial` in the brief (D-080)",
-    ))
+    aptos, unread = aptos_font_lookup()
+    if aptos:
+        font_detail = f"found in {aptos}"
+    elif unread:
+        font_detail = ("not checked: these font folders exist but could not be read (a sandboxed agent?): " + "; ".join(unread)
+                       + ". Ask the user whether Aptos is installed, or export one test slide from PowerPoint and look at its fonts")
+    else:
+        font_detail = ("not found in the font lists or folders: Editorial decks name Aptos Display and Aptos, and PowerPoint will "
+                       "substitute another face and shift line breaks; install Microsoft 365 fonts, or set "
+                       "`typography.font_family: Arial` in the brief (D-080). LibreOffice renders substitute it either way")
+    checks.append(("Aptos font (Editorial decks)", "OK" if aptos else "WARN", font_detail))
 
     width = max(len(c[0]) for c in checks)
     for name, status, detail in checks:
@@ -212,7 +250,29 @@ def cmd_validate(workspace: Path, as_json: bool) -> int:
 def cmd_stamp(artifact: Path, gate: str, approved_by: str) -> int:
     from validate_spec import stamp_approval
 
-    digest = stamp_approval(artifact, gate, approved_by)
+    if gate == "G3":  # D-144: the owner approves pictures of exhibits that fit, never a description alone
+        from g3_draft import g3_stamp_errors
+
+        blocked = g3_stamp_errors(artifact)
+        if blocked:
+            for e in blocked:
+                print(f"  ERROR: {e}")
+            print("[ERROR] G3 not stamped: run `deckctl.py draft`, fix the draft and the plan, and show the owner the images.")
+            return 1
+    else:  # D-145: the owner approves the full source list (G1) and every tested comparison (G2)
+        from source_trace import stamp_errors
+
+        blocked = stamp_errors(artifact, gate)
+        if blocked:
+            for e in blocked:
+                print(f"  ERROR: {e}")
+            print(f"[ERROR] {gate} not stamped: run `deckctl.py trace`, settle the open points, and show the owner the list.")
+            return 1
+    try:
+        digest = stamp_approval(artifact, gate, approved_by)
+    except ValueError as exc:
+        print(f"[ERROR] {exc}")
+        return 1
     print(f"[OK] Stamped {gate} approval by '{approved_by}' on {artifact} (content_sha256={digest[:12]}…)")
     return 0
 
@@ -322,11 +382,11 @@ def qa_deck(workspace: Path, deck: Path, checks: Dict[str, object], required: bo
     from pptx_qa import reveal_plan_findings
     from pptx_renderer import load_spec_from_path
     from render_qa_pngs import RendererUnavailable, read_spec_digest_from_pptx, render_qa_pngs
-    from spec_digest import spec_sha256
+    from spec_digest import deck_matches_spec
 
     spec_path = workspace / "artifacts" / "slide_spec.yaml"
-    if not spec_path.exists() or read_spec_digest_from_pptx(deck) != spec_sha256(load_spec_from_path(spec_path)):
-        checks["spec_digest"] = qa_check("failed", "built from another version of the slide spec, or of unknown provenance")
+    if not spec_path.exists() or not deck_matches_spec(read_spec_digest_from_pptx(deck), load_spec_from_path(spec_path)):
+        checks["spec_digest"] = qa_check("failed", "built from another version of the slides, or of unknown provenance")
         for name in ("typography", "render", "text_bounds"):
             checks[name] = qa_check("not_run", "the deck does not match the current slide spec")
         if required:
@@ -536,7 +596,7 @@ def record_outputs(out: Path, built: List[Path]) -> None:
 
 def cmd_build(workspace: Path, live_reveal: bool, skip_qa: bool = False, *, fixture: bool = False) -> int:
     from html_renderer import compile_html
-    from pptx_renderer import RENDER_WARNINGS, compile_pptx, load_spec_from_path
+    from pptx_renderer import AXIS_NOTES, RENDER_WARNINGS, compile_pptx, load_spec_from_path
 
     spec_path = workspace / "artifacts" / "slide_spec.yaml"
     if not spec_path.exists():
@@ -555,14 +615,18 @@ def cmd_build(workspace: Path, live_reveal: bool, skip_qa: bool = False, *, fixt
             f"The changed copy is kept as {copy}; the rebuilt deck does not contain those edits. "
             "Ask the user which edits to keep and carry them into artifacts/slide_spec.yaml."
         )
+    AXIS_NOTES.clear()
     compile_pptx(spec, out / "presentation.pptx")
     compile_html(spec, out / "presentation.html")
+    axis_notes = dict(AXIS_NOTES)  # before the reveal deck, whose steps can draw other ranges
     built = [out / "presentation.pptx"]
     if live_reveal:
         compile_pptx(spec, out / "presentation_live_reveal.pptx", expand_reveal=True)
         built.append(out / "presentation_live_reveal.pptx")
     record_outputs(out, built)
     print(f"[OK] Compiled {out / 'presentation.pptx'} and {out / 'presentation.html'}" + (" (+ live reveal deck)" if live_reveal else ""))
+    for (output, slide_id, panel_id), text in axis_notes.items():  # D-143
+        print(f"[AXIS] {output} {slide_id} {panel_id}: the value axis is drawn from {text}")
     if RENDER_WARNINGS:
         print(f"[WARN] {len(RENDER_WARNINGS)} rendering warning(s) above.")
     return cmd_typography(workspace) if skip_qa else cmd_qa(workspace)
@@ -616,6 +680,10 @@ def main() -> int:
     p = sub.add_parser("validate", help="Validate G1–G4 artifacts in a workspace.")
     p.add_argument("--workspace", type=Path, required=True)
     p.add_argument("--json", action="store_true")
+    p = sub.add_parser("draft", help="Check and draw the planned charts and tables before G3 (artifacts/g3_draft.yaml).")
+    p.add_argument("--workspace", type=Path, required=True)
+    p = sub.add_parser("trace", help="Finished analysis: list every source statement and where it goes, test the comparisons, compare the final words (artifacts/source_trace.md).")
+    p.add_argument("--workspace", type=Path, required=True)
     p = sub.add_parser("stamp", help="Record the user's approval of a gate artifact.")
     p.add_argument("--artifact", type=Path, required=True)
     p.add_argument("--gate", choices=["G1", "G2", "G3"], required=True)
@@ -642,6 +710,14 @@ def main() -> int:
         return cmd_init(args.workspace)
     if args.command == "validate":
         return cmd_validate(args.workspace, args.json)
+    if args.command == "draft":
+        from g3_draft import cmd_draft
+
+        return cmd_draft(args.workspace)
+    if args.command == "trace":
+        from source_trace import cmd_trace
+
+        return cmd_trace(args.workspace)
     if args.command == "stamp":
         return cmd_stamp(args.artifact, args.gate, args.approved_by)
     if args.command == "build":

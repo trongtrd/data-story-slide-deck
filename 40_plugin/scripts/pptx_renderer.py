@@ -51,17 +51,33 @@ from pptx.oxml import parse_xml
 from pptx.oxml.ns import nsdecls, qn
 from pptx.util import Emu, Inches, Pt
 
-from chart_marks import ON_CHART_FAMILIES, choose_position, note_targets, point_value
+from chart_marks import ON_CHART_FAMILIES, choose_position, mark_targets, marker_number, note_targets, order_annotations, point_value
 from color_contrast import contrast_ratio, inside_label_hex, readable_text_hex
 from diagrams import diagram_model
 from table_heatmap import heatmap_cells
-from spec_digest import spec_sha256
+from spec_digest import deck_digest
 
 RENDER_WARNINGS: List[str] = []
+# D-139: a list only while `category_label_issues` draws its trial slides: (level, slide_id, panel_id, message)
+LABEL_FIT_LOG: Optional[List[Tuple[str, str, str, str]]] = None
+# D-143: value axes drawn with another range than the spec's, by (output, slide_id, panel_id); the build lists them
+AXIS_NOTES: Dict[Tuple[str, str, str], str] = {}
+AXIS_STRETCH_WARN = 1.5  # labels may widen an axis to this many times its planned span before it is a warning
+
+
+def note_axis(output: str, slide_id: Any, panel: Dict[str, Any], drawn_min: float, drawn_max: float) -> None:
+    """D-143: record an axis whose drawn range is not the one in the spec, so nobody reports the spec's as drawn."""
+    y_cfg = panel.get("y_axis") or {}
+    lo, hi = y_cfg.get("min"), y_cfg.get("max")
+    if lo is None or hi is None or (abs(drawn_min - float(lo)) < 1e-9 and abs(drawn_max - float(hi)) < 1e-9):
+        return
+    AXIS_NOTES[(output, str(slide_id), str(panel.get("panel_id", "?")))] = f"{drawn_min:g} to {drawn_max:g} (spec: {float(lo):g} to {float(hi):g})"
 
 
 def warn(message: str) -> None:
     """Record a non-fatal rendering problem and surface it on stderr (never swallow silently)."""
+    if LABEL_FIT_LOG is not None:  # a trial drawing for `validate`; the build reports its own warnings
+        return
     RENDER_WARNINGS.append(message)
     print(f"[WARN] {message}", file=sys.stderr)
 
@@ -1745,7 +1761,10 @@ def render_data_table(
     table_h = sum(heights)
     avail_h = height_in - head_h - 0.06
     if table_h > avail_h + 1e-6:
-        warn(f"{slide_spec.get('slide_id', '?')}: table needs {table_h:.2f} in but {avail_h:.2f} in is free; split it or move rows to the appendix (D-055 T4).")
+        message = f"{slide_spec.get('slide_id', '?')}: table needs {table_h:.2f} in but {avail_h:.2f} in is free; split it or move rows to the appendix (D-055 T4)."
+        if LABEL_FIT_LOG is not None:  # D-144: `validate` and the G3 draft say it before the build does
+            LABEL_FIT_LOG.append(("table", str(slide_spec.get("slide_id", "?")), "table", message))
+        warn(message)
 
     frame = slide.shapes.add_table(n_rows, n_cols, Inches(left_in), Inches(top_in + head_h + 0.06), Inches(sum(widths)), Inches(table_h))
     frame.name = "pai:data_table"
@@ -2709,6 +2728,35 @@ def label_indices_for_series(ser: Dict[str, Any], values: List[Optional[float]],
     return [present[-1]]
 
 
+def reveal_panel(panel: Dict[str, Any], visible_roles: Optional[List[str]], deck_meta: Dict[str, Any]) -> Tuple[Dict[str, Any], Optional[List[str]]]:
+    """A panel as one reveal step shows it (D-118; run 4 follow-up). Series whose role and points' roles are all
+    hidden are left out; a kept series or point whose role is not yet shown is drawn in the context grey, so a
+    point-level focal override waits for its beat. A panel listed in the step with no visible role is drawn grey,
+    never in its focal colour. Returns the panel and the roles to pass on."""
+    if visible_roles is None:
+        return panel, None
+    shown = set(visible_roles)
+    grey = ((deck_meta.get("theme_palette") or {}).get("greyscale_baseline") or {}).get("context_series_hex", "#9E9E9E")
+    out = copy.deepcopy(panel)
+    series = out.get("series") or []
+
+    def roles_of(ser: Dict[str, Any]) -> set:
+        return {ser.get("visual_role")} | {dp.get("point_visual_role_override") or ser.get("visual_role") for dp in ser.get("data_points") or []}
+
+    kept = [s for s in series if roles_of(s) & shown] or series[:1]
+    for ser in kept:
+        if ser.get("visual_role") not in shown:
+            ser["visual_role"] = "context_greyscale"
+            ser["color_hex"] = grey
+        for dp in ser.get("data_points") or []:
+            role = dp.get("point_visual_role_override")
+            if role and role not in shown:
+                dp["point_visual_role_override"] = "context_greyscale"
+                dp["point_color_override_hex"] = grey
+    out["series"] = kept
+    return out, sorted(shown | {"context_greyscale"})
+
+
 def render_native_chart_panel(
     slide: Any,
     panel: Dict[str, Any],
@@ -2876,7 +2924,7 @@ def render_native_chart_panel(
     stack_axis = stack_axis_bounds(stack_mode, render_series, n_cats) if stack_mode else None
     if stack_axis:
         axis_min, axis_max, major_unit = stack_axis
-    axis_span = max(axis_max - axis_min, 1e-9)
+    axis_span = planned_span = max(axis_max - axis_min, 1e-9)
 
     # Direct-label plan (Word Job 4), decided before layout so margins can reserve room.
     label_plan: List[Tuple[int, int, str, str]] = []  # (render_series_idx, point_idx, text, position)
@@ -2961,6 +3009,9 @@ def render_native_chart_panel(
     title_k = ts["axis_title"] / 9.0
     side_model = side_column_model(panel, categories, palette.get("background_hex", "#FFFFFF"), deck_lang)  # D-095
     side_w = 0.0
+    # PAT-VIS-017 (D-127): numbered marks of this panel; each takes a dot beyond its bar's value label
+    panel_marks = [tg for _, tg in sorted(mark_targets(slide_spec).items()) if tg["panel_id"] == str(panel.get("panel_id"))] if show_notes else []
+    mark_r = mark_radius_in(ts)
     if horizontal:
         longest_cat = max((estimate_text_width_in(c, ts["category_tick"]) for c in categories), default=0.6)
         margin_l = min(2.6 * tick_k, max(0.8, longest_cat + 0.20))
@@ -2968,6 +3019,8 @@ def render_native_chart_panel(
         totals_text = [str(t) for t in panel.get("stack_total_labels") or [] if t] if stack_mode else []
         if totals_text:  # stack totals sit beyond the end of each horizontal stack
             margin_r = max(margin_r, max(estimate_text_width_in(t, ts["stack_total"]) for t in totals_text) + 0.20)
+        if panel_marks:
+            margin_r += 2 * mark_r + 0.12
         if side_model:  # D-095: the side column takes its own strip at the right edge, beyond the bars' value labels
             side_w = max(estimate_text_width_in(t, ts["data_label"]) for t in [side_model["title"]] + [r[0] for r in side_model["rows"]]) + 0.10
             margin_r += SIDE_COLUMN_GAP_IN + side_w
@@ -3001,14 +3054,24 @@ def render_native_chart_panel(
     label_lines = 1
     if show_x_labels and not horizontal and n_cats > 2:
         band = max(chart_w - margin_l - margin_r, 0.8) / n_cats
-        display_categories, label_lines = fit_category_labels(categories, band, ts["category_tick"], deck_lang, font_width_factor(deck_meta))
+        s_id, p_id = str(slide_spec.get("slide_id", "?")), str(panel.get("panel_id", "?"))
+        try:
+            display_categories, label_lines = fit_category_labels(categories, band, ts["category_tick"], deck_lang, font_width_factor(deck_meta))
+        except ValueError as exc:
+            message = f"slide '{s_id}' panel '{p_id}': {exc}"
+            if LABEL_FIT_LOG is None:
+                raise ValueError(message) from None
+            LABEL_FIT_LOG.append(("error", s_id, p_id, message))
         hidden = [c for c, d in zip(categories, display_categories) if c and not d]
         if hidden and not all(PERIOD_LABEL_RE.fullmatch(c.strip()) for c in categories):  # D-046 Z3: never drop labels silently
-            warn(
-                f"slide '{slide_spec.get('slide_id', '?')}' panel '{panel.get('panel_id', '?')}': category labels do not fit, so "
+            message = (
+                f"slide '{s_id}' panel '{p_id}': category labels do not fit, so "
                 f"{len(hidden)} of {n_cats} are hidden ({', '.join(hidden[:4])}{'…' if len(hidden) > 4 else ''}); shorten them "
                 "or use a horizontal_bar_chart (PAT-DSN-005)."
             )
+            if LABEL_FIT_LOG is not None:
+                LABEL_FIT_LOG.append(("warning", s_id, p_id, message))
+            warn(message)
     # The value-axis title sits above the plot and viewers wrap it narrowly (LibreOffice at about a seventh of the
     # chart width, PowerPoint wider); reserve every line so it never runs into the top tick label (D-043).
     y_title_lines = min(4, max(1, math.ceil(estimate_text_width_in(str(y_title_str), ts["axis_title"]) / max(0.9, 0.14 * chart_w)))) if y_title_str else 0
@@ -3018,6 +3081,8 @@ def render_native_chart_panel(
         y_title_lines = y_title_str.count("\n") + 1
     y_title_h = ts["axis_title"] * (1.5 + 1.2 * (y_title_lines - 1)) / 72.0 + 0.06 if y_title_str else 0.0
     margin_t = 0.30 * label_k + y_title_h
+    if panel_marks and not horizontal:
+        margin_t += 2 * mark_r + 0.08
     legend_specs = stack_legend_specs(panel, filtered_series)
     if legend_specs:
         margin_t += 0.22 * label_k  # the legend sits above the top stack
@@ -3063,6 +3128,7 @@ def render_native_chart_panel(
     ci_end_labels = []
     if chart_family in BAR_FAMILIES and chart_family != "stacked_bar_chart":
         ci_end_labels = [(r, i, t) for (r, i, t, pos) in label_plan if pos == "outside_end" and whisker_reach(r, i) > 0]
+    label_misfit = False
     for _ in range(6):
         if not ci_end_labels:
             break
@@ -3083,9 +3149,24 @@ def render_native_chart_panel(
             axis_min -= major_unit
         else:
             if short_hi or short_lo:
-                warn(f"slide '{slide_spec.get('slide_id', '?')}': an end label beyond its CI whisker does not fit the fixed axis; widen y_axis or drop the end labels.")
+                label_misfit = True
             break
         axis_span = max(axis_max - axis_min, 1e-9)
+
+    # D-143: the widening above is never silent
+    if LABEL_FIT_LOG is None:
+        note_axis("pptx", slide_spec.get("slide_id", "?"), panel, axis_min, axis_max)
+    if axis_span > AXIS_STRETCH_WARN * planned_span or label_misfit:
+        s_id, p_id = str(slide_spec.get("slide_id", "?")), str(panel.get("panel_id", "?"))
+        message = f"slide '{s_id}' panel '{p_id}': " + (
+            f"the end labels stretch the value axis to {axis_min:g} to {axis_max:g}, {axis_span / planned_span:.1f} times the planned range, so the "
+            "bars shrink. Shorten the labels (grey plus a note can mark non-significance), or set `y_axis` to a range with room for them."
+            if axis_span > AXIS_STRETCH_WARN * planned_span else
+            "an end label beyond its CI whisker does not fit the fixed axis; widen y_axis or drop the end labels."
+        )
+        if LABEL_FIT_LOG is not None:  # `validate` says it before the build does
+            LABEL_FIT_LOG.append(("axis", s_id, p_id, message))
+        warn(message)
 
     def x_at(i: int) -> float:
         # Value axis crosses "between" categories, so every point sits at the centre of its category band.
@@ -3093,6 +3174,22 @@ def render_native_chart_panel(
 
     def y_at(v: float) -> float:
         return plot_top + (axis_max - v) / axis_span * plot_h
+
+    # D-144: labels of two series in one category that share a side and nearly share a value print over each other.
+    # The right-hand labels of line charts are moved apart further down; nothing moves these.
+    if LABEL_FIT_LOG is not None and is_line_family:
+        sides: Dict[Tuple[int, str], List[Tuple[float, str]]] = {}
+        for r, i, text, pos in label_plan:
+            if render_series[r]["values"][i] is not None and (pos != "right" or chart_family == "dot_whisker_chart"):
+                sides.setdefault((i, pos), []).append((y_at(render_series[r]["values"][i]), text))
+        # the same text at the same height reads as one label ("140" for two series that start together)
+        hit = sorted({i for (i, _), at in sides.items() for a, b in zip(sorted(at), sorted(at)[1:]) if b[0] - a[0] < ts["data_label"] / 72.0 and a != b})
+        if hit:
+            s_id, p_id = str(slide_spec.get("slide_id", "?")), str(panel.get("panel_id", "?"))
+            LABEL_FIT_LOG.append(("labels", s_id, p_id, (
+                f"slide '{s_id}' panel '{p_id}': value labels of several series print over each other at {', '.join(categories[i] for i in hit[:4])}"
+                f"{'…' if len(hit) > 4 else ''}; label fewer series, or give each series its own panel or category."
+            )))
 
     def mark_hits(left: float, top: float, w: float, h: float) -> int:
         """How many sampled points of the data marks (lines or vertical bars) fall inside a label box."""
@@ -3555,11 +3652,12 @@ def render_native_chart_panel(
             right_label_slots.append((y_at(rs["values"][pt_idx]), dl))
         reach = whisker_reach(r_idx, pt_idx) if pos == "outside_end" and chart_family in BAR_FAMILIES else 0.0
         if reach:  # move the label past the whisker cap (D-046 Z3)
-            sign = 1.0 if rs["values"][pt_idx] >= 0 else -1.0
+            # D-137: on a clustered bar with a negative value PowerPoint mirrors the offset itself, so the offset is
+            # written as for a positive bar. LibreOffice does not mirror; render_qa_pngs turns these round in its copy.
             if chart_family == "horizontal_bar_chart":
-                offset_data_label(dl, sign * reach / axis_span * plot_w / chart_w, 0.0)
+                offset_data_label(dl, reach / axis_span * plot_w / chart_w, 0.0)
             else:
-                offset_data_label(dl, 0.0, -sign * reach / axis_span * plot_h / chart_h)
+                offset_data_label(dl, 0.0, -reach / axis_span * plot_h / chart_h)
 
     min_gap_in = 0.21 * label_k
     right_label_slots.sort(key=lambda t: t[0])
@@ -3668,6 +3766,45 @@ def render_native_chart_panel(
             ntf.paragraphs[0], draw["text"], draw["spans"], text_primary_hex, font_name=font_name, font_size_pt=ts["annotation"], deck_language=deck_lang
         )
 
+    # PAT-VIS-017 (D-127): a numbered dot beyond the value label of one bar, or a dashed outline around adjacent bars
+    # with its number at a corner (top left on columns, top right on horizontal bars).
+    if panel_marks:
+        label_by_cat = {c: t for (r_i, c, t, _) in label_plan if render_series[r_i]["part"] != "threshold"}
+
+        def bar_tip(i: int) -> Tuple[float, float]:
+            """The point just beyond bar i and its value label, along the bar."""
+            v = min(point_value(panel, i) or 0.0, axis_max)
+            lbl = label_by_cat.get(i, "")
+            if horizontal:
+                end_x = plot_left + (v - axis_min) / axis_span * plot_w
+                return end_x + (0.08 + 1.15 * estimate_text_width_in(lbl, ts["data_label"]) if lbl else 0.0), plot_top + plot_h * (i + 0.5) / max(n_cats, 1)
+            return x_at(i), y_at(v) - (0.26 * label_k if lbl else 0.04)
+
+        for tg in panel_marks:
+            i, j = tg["start"], tg["end"]
+            if j is None:
+                tx, ty = bar_tip(i)
+                cx, cy = (tx + 0.04 + mark_r, ty) if horizontal else (tx, ty - mark_r)
+            else:
+                tips = [bar_tip(k) for k in range(i, j + 1)]
+                if horizontal:
+                    left, right = plot_left - 0.02, max(x for x, _ in tips) + 0.08
+                    top, bottom = plot_top + plot_h * i / n_cats + 0.03, plot_top + plot_h * (j + 1) / n_cats - 0.03
+                    cx, cy = right, top
+                else:
+                    left, right = plot_left + plot_w * i / n_cats + 0.04, plot_left + plot_w * (j + 1) / n_cats - 0.04
+                    top, bottom = min(y for _, y in tips) - 0.06, y_at(max(axis_min, 0.0)) + 0.04
+                    cx, cy = left, top
+                outline = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(left), Inches(top), Inches(right - left), Inches(bottom - top))
+                outline.name = "pai:mark_outline"
+                mark_decorative(outline)
+                outline.fill.background()
+                outline.line.color.rgb = hex_to_rgb(accent_hex)
+                outline.line.width = Pt(1.5)
+                outline.line.dash_style = MSO_LINE_DASH_STYLE.DASH
+                remove_shape_shadow(outline)
+            add_number_mark(slide, cx, cy, mark_r, tg["number"], accent_hex, font_name, ts["data_label"])
+
     if chart_family == "stacked_bar_chart":
         totals = panel.get("stack_total_labels") or []
         for i, text in enumerate(totals[:n_cats]):
@@ -3772,6 +3909,39 @@ def blend_hex(base_hex: str, ink_hex: str, share: float) -> str:
     """`share` of `ink_hex` mixed into `base_hex`: a light tint for a band behind a chart."""
     a, b = hex_to_rgb(base_hex), hex_to_rgb(ink_hex)
     return "#" + "".join(f"{round(x + (y - x) * share):02X}" for x, y in zip(a, b))
+
+
+def mark_radius_in(ts: Dict[str, float]) -> float:
+    """Radius of a numbered mark (PAT-VIS-017): room for one digit at the data-label size."""
+    return max(0.11, ts["data_label"] * 0.85 / 72.0 + 0.02)
+
+
+def add_number_mark(slide: Any, cx: float, cy: float, r: float, number: int, fill_hex: str, font_name: str, font_pt: float) -> Any:
+    """PAT-VIS-017: a dot in the focal colour with a white digit, on a chart or beside its text item."""
+    dot = slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(cx - r), Inches(cy - r), Inches(2 * r), Inches(2 * r))
+    dot.name = "pai:mark_number"
+    dot.fill.solid()
+    dot.fill.fore_color.rgb = hex_to_rgb(fill_hex)
+    dot.line.fill.background()
+    remove_shape_shadow(dot)
+    tf = dot.text_frame
+    tf.word_wrap = False
+    tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = Inches(0)
+    tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+    p = tf.paragraphs[0]
+    p.text = str(number)
+    p.alignment = PP_ALIGN.CENTER
+    p.font.name = font_name
+    p.font.size = Pt(font_pt)
+    p.font.bold = True
+    p.font.color.rgb = hex_to_rgb("#FFFFFF")
+    return dot
+
+
+def annotation_numbers(slide_spec: Dict[str, Any]) -> Dict[int, int]:
+    """id() of an annotation dict -> the number of its drawn mark (PAT-VIS-017); its text item carries that number."""
+    anns = (slide_spec.get("word_jobs") or {}).get("annotations") or []
+    return {id(anns[i]): tg["number"] for i, tg in mark_targets(slide_spec).items()}
 
 
 FAILED_NOTES: set = set()  # annotation indices a chart could not place; the slide draws them as cards (D-074)
@@ -3947,7 +4117,8 @@ def strip_height_in(word_jobs: Dict[str, Any], deck_meta: Dict[str, Any], show_a
         return 0.90
     card_w = (width_in - 0.25 * (len(items) - 1)) / len(items)
     deck_lang = deck_meta.get("deck_language", "en")
-    need = max(wrapped_text_height_in(t, card_w - 0.24, type_scale(deck_meta)["annotation"], deck_lang) for t, _, _ in items) + 0.22
+    badge = 2 * mark_radius_in(type_scale(deck_meta)) + 0.08 if any(marker_number(a) for a in word_jobs.get("annotations") or []) else 0.0
+    need = max(wrapped_text_height_in(t, card_w - 0.24 - badge, type_scale(deck_meta)["annotation"], deck_lang) for t, _, _ in items) + 0.22
     return max(0.90, min(need, 1.80))
 
 
@@ -3984,18 +4155,23 @@ def render_side_annotations_and_callout(
     annotations = (word_jobs.get("annotations") or []) if show_annotations else []
     rec_callout = (word_jobs.get("recommendation_callout") or {}) if show_callout else {}
     rec_text = str(rec_callout.get("text", "")).strip()
+    numbers = annotation_numbers(slide_spec)  # PAT-VIS-017: a text item carries its mark's number
+    mark_r = mark_radius_in(ts)
+    badge = 2 * mark_r + 0.08 if numbers else 0.0
 
     if width_in >= 8.0:
         # Side-by-side compact cards along the full-width bottom strip (Small Multiples / Paired Views / 1+4 grid)
         items = strip_card_items(word_jobs, show_annotations, show_callout)
         if not items:
             return
+        item_nums = [numbers.get(id(a)) for a in annotations if str(a.get("text", "")).strip()]
         card_w = (width_in - 0.25 * (len(items) - 1)) / len(items)
         card_h = max(
             0.55,
-            min(height_in, max(wrapped_text_height_in(t, card_w - 0.24, ts["annotation"], deck_lang) for t, _, _ in items) + 0.22),
+            min(height_in, max(wrapped_text_height_in(t, card_w - 0.24 - badge, ts["annotation"], deck_lang) for t, _, _ in items) + 0.22),
         )
         for idx, (txt, spans, is_rec) in enumerate(items):
+            num = item_nums[idx] if idx < len(item_nums) else None
             card = slide.shapes.add_shape(
                 MSO_SHAPE.ROUNDED_RECTANGLE,
                 Inches(left_in + idx * (card_w + 0.25)),
@@ -4007,6 +4183,10 @@ def render_side_annotations_and_callout(
             tf = prepare_card_text_frame(card, 0.12, 0.08, MSO_ANCHOR.MIDDLE)
             if design_system(deck_meta) and not is_rec:
                 quiet_card(slide, card, deck_meta)
+            if num:
+                base = tf.margin_left.inches  # quiet cards drop their side margins
+                tf.margin_left = Inches(base + badge)
+                add_number_mark(slide, left_in + idx * (card_w + 0.25) + base + mark_r, top_in + card_h / 2, mark_r, num, accent_hex, font_name, ts["data_label"])
             populate_paragraph_with_color_ties(
                 tf.paragraphs[0], txt, spans, text_primary_hex, font_name=font_name, font_size_pt=ts["annotation"], deck_language=deck_lang
             )
@@ -4019,7 +4199,8 @@ def render_side_annotations_and_callout(
         ann_text = str(ann.get("text", "")).strip()
         if not ann_text:
             continue
-        card_h = max(0.62, wrapped_text_height_in(ann_text, width_in - 0.28, ts["annotation"], deck_lang) + 0.26)
+        num = numbers.get(id(ann))
+        card_h = max(0.62, wrapped_text_height_in(ann_text, width_in - 0.28 - (badge if num else 0.0), ts["annotation"], deck_lang) + 0.26)
         card = slide.shapes.add_shape(
             MSO_SHAPE.ROUNDED_RECTANGLE, Inches(left_in), Inches(cur_y), Inches(width_in), Inches(card_h)
         )
@@ -4027,6 +4208,10 @@ def render_side_annotations_and_callout(
         tf = prepare_card_text_frame(card, 0.14, 0.11, MSO_ANCHOR.TOP)
         if design_system(deck_meta):
             quiet_card(slide, card, deck_meta)
+        if num:  # PAT-VIS-017: the item's number sits at its first line, as on the chart
+            base = tf.margin_left.inches  # quiet cards drop their side margins
+            tf.margin_left = Inches(base + badge)
+            add_number_mark(slide, left_in + base + mark_r, cur_y + 0.11 + ts["annotation"] * 0.62 / 72.0, mark_r, num, accent_hex, font_name, ts["data_label"])
         populate_paragraph_with_color_ties(
             tf.paragraphs[0],
             ann_text,
@@ -4110,9 +4295,9 @@ def render_statement_slide_body(
         rec_spans = [{**span, "color_hex": "#FFFFFF"} for span in rec_spans]
 
     gap = 0.30
-    cols = max(3, len(steps)) if rec_text else max(1, len(steps))
+    cols, hero_cols = statement_columns(word_jobs)
     col_w = (width_in - gap * (cols - 1)) / cols
-    hero_w = col_w * (cols - 1) + gap * (cols - 2) if rec_text else width_in
+    hero_w = col_w * hero_cols + gap * (hero_cols - 1)
     beside_tile = tiles and len(steps) == 1 and bool(rec_text)
     row = [] if beside_tile else steps
     row_w = (width_in - gap * (len(row) - 1)) / len(row) if row and not rec_text else col_w
@@ -4191,6 +4376,19 @@ def render_statement_slide_body(
     box_h = min(box_h, top_in + height_in - cur_y)
     for idx, step in enumerate(row):
         draw_step(step, left_in + idx * (row_w + gap), cur_y, row_w, box_h)
+
+
+def statement_columns(word_jobs: Dict[str, Any]) -> Tuple[int, int]:
+    """(grid columns, columns of the main card) of a statement slide, for every output. D-064: the main card leaves the last
+    of at least three columns free; D-143: two cards under it with nothing beside it fill the width, and so does it.
+    Without a main card the steps fill the width."""
+    steps = [s for s in (word_jobs.get("implementation_steps") or []) if str(s.get("title", "")).strip()][:4]
+    if not str((word_jobs.get("recommendation_callout") or {}).get("text", "")).strip():
+        return max(1, len(steps)), max(1, len(steps))
+    if len(steps) == 2 and not word_jobs.get("side_image"):
+        return 2, 2
+    cols = max(3, len(steps))
+    return cols, cols - 1
 
 
 HERO_WIDTH_FACTOR = 1.1
@@ -4513,7 +4711,9 @@ def render_single_slide_state(
     chart_title = str(word_jobs.get("chart_title", "")).strip()
     source_footnote = source_line_with_credit(slide_spec, str(word_jobs.get("source_footnote", "")).strip())
     reading_note = str(word_jobs.get("reading_note", "")).strip()
-    note_h = ts["source_footnote"] * 1.45 / 72.0 if reading_note else 0.0
+    basis_line = str(word_jobs.get("basis_line", "")).strip()  # D-128 / PAT-VIS-016: how the slide's estimate is built
+    foot_line_h = ts["source_footnote"] * 1.45 / 72.0
+    note_h = foot_line_h * (bool(reading_note) + bool(basis_line))
 
     # 1. Upper-Left Z-Pattern Anchor: Job 1 (`takeaway_title`) + Job 2 (`chart_title`); a divider sets them in the middle band
     title_pt = ts["takeaway_title"] * divider_scales(deck_meta)[0] if is_divider else ts["takeaway_title"]
@@ -4677,13 +4877,14 @@ def render_single_slide_state(
             if p_id in panel_bboxes:
                 if layout_type == "evidence_columns":
                     render_column_heading(slide, panel, panel_bboxes[p_id], deck_meta, text_muted_hex, rule_hex)
+                shown_panel, shown_roles = reveal_panel(panel, vis_roles, deck_meta)
                 render_native_chart_panel(
                     slide,
-                    panel,
+                    shown_panel,
                     render_panel_finding(slide, panel, column_boxes[p_id], deck_meta, min_used=finding_h),
                     slide_spec,
                     deck_meta,
-                    visible_series_roles=vis_roles,
+                    visible_series_roles=shown_roles,
                     # Only small multiples share one legend-by-label panel; paired views are different charts.
                     is_lead_panel=p_id == lead_panel_id or layout_type not in ("small_multiples_grid", "1_plus_4_grid"),
                     uniform_margins=uniform if panel.get("panel_role") != "hero_total_left" else None,
@@ -4705,15 +4906,17 @@ def render_single_slide_state(
         render_recommendation_line(slide, (0.60, rec_line_top, 12.13, 1.0), slide_spec, deck_meta, text_primary_hex, accent_hex)
 
     # 3a. Job 7 reading note (D-035): one quiet line directly above the source, never a card
-    if reading_note:
-        rn_box = slide.shapes.add_textbox(Inches(0.60), Inches(6.90 - note_h), Inches(12.13), Inches(note_h))
-        rn_box.name = "pai:reading_note"
+    foot_lines = ([("pai:basis_line", ("Cơ sở: " if deck_lang == "vi" else "Basis: ") + basis_line)] if basis_line else []) + (
+        [("pai:reading_note", ("Lưu ý: " if deck_lang == "vi" else "Note: ") + reading_note)] if reading_note else []
+    )
+    for k, (box_name, line_text) in enumerate(foot_lines):
+        rn_box = slide.shapes.add_textbox(Inches(0.60), Inches(6.90 - note_h + k * foot_line_h), Inches(12.13), Inches(foot_line_h))
+        rn_box.name = box_name
         rtf = rn_box.text_frame
         rtf.word_wrap = True
         rtf.margin_left = rtf.margin_top = rtf.margin_bottom = Inches(0)
         rp = rtf.paragraphs[0]
-        prefix = "Lưu ý: " if deck_lang == "vi" else "Note: "
-        rp.text = protect_vi_compound_linebreaks(prefix + reading_note, deck_lang)
+        rp.text = protect_vi_compound_linebreaks(line_text, deck_lang)
         rp.line_spacing = paragraph_line_spacing(deck_lang)
         rp.font.name = font_name
         rp.font.size = Pt(ts["source_footnote"])
@@ -4888,7 +5091,8 @@ def resolve_point_role_colours(spec_dict: Dict[str, Any]) -> Dict[str, Any]:
     """Copy of the spec in which a point's `point_visual_role_override` sets its colour when no hex is given (D-046 Z3).
 
     Tier 1 takes the primary accent, tier 2 the secondary tint, context the greyscale series colour. Renderers draw
-    from the copy; digests stay on the original spec. The copy also carries the design system's text colours.
+    from the copy; digests stay on the original spec. The copy also carries the design system's text colours, and lists
+    the annotations in the order of their panels (D-142).
     """
     resolved = copy.deepcopy(apply_design_system(spec_dict))
     palette = (resolved.get("deck_meta") or {}).get("theme_palette") or {}
@@ -4899,6 +5103,7 @@ def resolve_point_role_colours(spec_dict: Dict[str, Any]) -> Dict[str, Any]:
         "context_greyscale": (palette.get("greyscale_baseline") or {}).get("context_series_hex", "#9E9E9E"),
     }
     for slide in list(resolved.get("slides") or []) + list(resolved.get("appendix_slides") or []):
+        order_annotations(slide)
         for panel in (slide.get("visual_spec") or {}).get("panels") or []:
             for ser in panel.get("series") or []:
                 for dp in ser.get("data_points") or []:
@@ -5055,13 +5260,45 @@ def compile_pptx(spec_dict: Dict[str, Any], output_path: Path, expand_reveal: bo
             render_single_slide_state(prs, slide_spec, deck_meta, reveal_step=None, **flags)
 
     # Provenance for staleness checks (D-020): the eval suite compares this digest with the current spec.
-    prs.core_properties.identifier = f"slide_spec_sha256:{spec_sha256(digest_spec)}"
+    prs.core_properties.identifier = f"slide_spec_sha256:{deck_digest(digest_spec)}"
     prs.core_properties.title = str(deck_meta.get("deck_title") or deck_meta.get("deck_id") or "Presentation")
     prs.core_properties.author = "Data Story Slide Deck pptx_renderer"
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     prs.save(str(output_path))
     return output_path
+
+
+def category_label_issues(spec_dict: Dict[str, Any]) -> List[Tuple[str, str]]:
+    """D-139: (level, message) for panels whose category labels do not fit, found by drawing the chart and table slides in memory.
+
+    Same code path as the build, so both always agree; every reveal step is drawn, because its side text changes the chart
+    width. `error`: the build would stop. `warning`: the build would hide labels. One finding per panel, the worst one.
+    `axis` (D-143): end labels would stretch the value axis far past its planned range. `labels` and `table` (D-144): value
+    labels of several series would overlap; a table would run past its space.
+    """
+    global LABEL_FIT_LOG
+    spec_dict = resolve_point_role_colours(spec_dict)
+    deck_meta = spec_dict.get("deck_meta") or {}
+    prs = Presentation()
+    apply_editorial_template(prs, deck_meta)
+    LABEL_FIT_LOG = log = []
+    try:
+        for slide_spec in list(spec_dict.get("slides") or []) + list(spec_dict.get("appendix_slides") or []):
+            if not (slide_spec.get("visual_spec") or {}).get("panels") and not slide_spec.get("table_spec"):
+                continue
+            pr = slide_spec.get("progressive_reveal") or {}
+            steps = pr.get("reveal_steps") or []
+            for step in [None] + (list(steps) if pr.get("enabled") and len(steps) >= 2 else []):
+                render_single_slide_state(prs, slide_spec, deck_meta, reveal_step=step)
+    finally:
+        LABEL_FIT_LOG = None
+    worst: Dict[Tuple[str, str, str], Tuple[str, str]] = {}
+    for level, s_id, p_id, message in log:
+        key = (s_id, p_id, level if level in ("axis", "labels", "table") else "fit")
+        if key not in worst or (level == "error" and worst[key][0] != "error"):
+            worst[key] = (level, message)
+    return list(worst.values())
 
 
 def load_spec_from_path(spec_path: Path) -> Dict[str, Any]:

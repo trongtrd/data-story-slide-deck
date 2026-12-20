@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="slide-spec-sha256" content="973c0fe061768337a7bd8dfceb94fdea91156bfe821493e9f3e56a31d1f99d91" />
+  <meta name="slide-spec-sha256" content="dc22290ec06c18fe7605dbd78dcd24d31300cd06775cf647f1116bd3f0804824" />
   <title>bench_en_nurse_staffing</title>
   <script>
       // D-048 X1: page errors are kept for the `#qa` report (html_qa.py)
@@ -114,6 +114,20 @@
     .diagram-zone { min-height: 0; overflow: hidden; }
     .diagram-svg { width: 100%; height: 100%; display: block; }
     .layout-data_table { grid-template-rows: 1fr auto; }
+    .image-panel { display: flex; flex-direction: column; min-height: 0; }
+    .image-zone { flex: 1 1 auto; min-height: 0; display: flex; align-items: flex-start; justify-content: flex-start; }
+    .image-grid { column-gap: 22pt; }
+    .image-caption { margin-top: 6px; font-size: calc(var(--pt) * 16); line-height: 1.25; color: var(--text-muted); }
+    .quote-grid { column-gap: 22pt; align-items: start; }
+    .quote-panel { display: flex; flex-direction: column; min-height: 0; }
+    .quote-group { font-size: calc(var(--pt) * 16); font-weight: 700; line-height: 1.25; color: var(--text-primary); }
+    .quote-group.focal { color: #BB5202; }
+    .quote-rule { margin: 6px 0 12px; border-top: 0.75pt solid #C9CED6; }
+    .quote-rule.focal { border-top: 1.5pt solid #D95F02; }
+    .quote-text { margin: 0; font-family: "Arial", Arial, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: calc(var(--pt) * 20); line-height: 1.3; color: var(--text-primary); }
+    .quote-speaker { margin-top: 8px; font-size: calc(var(--pt) * 12); line-height: 1.3; color: var(--text-muted); }
+    .image-caption.focal { font-weight: 700; color: #BB5202; }
+    .evidence-image { max-width: 100%; max-height: 100%; object-fit: contain; border: 0.75pt solid #C9CED6; }
     .layout-data_table .side-zone { flex-direction: row; }
     .layout-data_table .side-zone > div { flex: 1 1 0; min-width: 0; }
     .table-zone { min-height: 0; overflow: hidden; }
@@ -255,6 +269,25 @@
     }
     .ann-card {
       background: var(--panel-bg);  /* fill only, no outline (ANTI-DSN-002) */
+    }
+    .ann-card.numbered {  /* PAT-VIS-017: the item's number, as on the chart */
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+    }
+    .mark-badge {
+      flex: 0 0 auto;
+      width: calc(var(--pt) * 21);
+      height: calc(var(--pt) * 21);
+      margin-top: 0.1em;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #FFFFFF;
+      font-weight: 700;
+      font-size: calc(var(--pt) * 12);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
     .ann-anchor {
       font-weight: 700;
@@ -741,7 +774,7 @@
 <text class="chart-series series-role-focal_primary_tier1" x="568.0" y="146.0" text-anchor="start" fill="#D95F02" font-size="16.7" data-pt="12.0" font-weight="700">8 · Emergency</text>
 <text class="chart-series series-role-context_greyscale" x="568.0" y="230.0" text-anchor="start" fill="#6B7280" font-size="16.7" data-pt="12.0" font-weight="500">5 · Critical Care</text>
 <text class="chart-series series-role-context_greyscale" x="568.0" y="314.0" text-anchor="start" fill="#6B7280" font-size="16.7" data-pt="12.0" font-weight="500">2 · Outpatient</text>
-</svg></div></div><div class="side-zone"><div class="ann-card"><div class="ann-body">Open weekend shifts <span class="color-tie" style="color:#A74A02;font-weight:700;">stay flat</span> or fall by one in every unit; Emergency stays the hardest to fill.</div></div><div class="rec-card"><div class="rec-label">KEY IMPLICATION &amp; ACTION</div><div class="rec-body">Keep the weekend float pool for Emergency only.</div></div></div></div>
+</svg></div></div><div class="side-zone"><div class="ann-card"><div class="ann-body">Open weekend shifts <span class="color-tie" style="color:#A74A02;font-weight:700;">fall from 17 to 15</span> a month in total; Emergency stays the hardest to fill.</div></div><div class="rec-card"><div class="rec-label">KEY IMPLICATION &amp; ACTION</div><div class="rec-body">Keep the weekend float pool for Emergency only.</div></div></div></div>
               
               <footer class="slide-footer">
                 <span class="source-footnote">Source: Northvale operations scheduling model, FY2026.</span>
@@ -759,6 +792,19 @@
               <footer class="slide-footer">
                 <span class="source-footnote">Source: Northvale nursing workforce review, FY2026.</span>
                 <span class="slide-counter">7</span>
+              </footer>
+            </section>
+            
+            <section class="slide " id="slide_08" data-slide-index="7" data-counter="Appendix 1" data-reveal='{&quot;enabled&quot;: false, &quot;reveal_steps&quot;: []}'>
+              <header class="slide-header">
+                <h1 class="takeaway-title"><span class="color-tie" style="color:#D95F02;font-weight:inherit;">Two checks</span> within a year show whether the new staffing works.</h1>
+                <div class="descriptive-chart-title"></div>
+              </header>
+              <div class="slide-body layout-data_table"><div class="table-zone"><table class="data-table" style="--table-focal: #BB5202"><caption>Checks on unit-based staffing</caption><thead><tr><th scope="col">Check</th><th scope="col">Act if</th><th scope="col">When</th><th scope="col">Response</th></tr></thead><tbody><tr><th scope="row">New-graduate turnover in Critical Care</th><td>Still above 14%</td><td>After twelve months</td><td>Review unit-based staffing in Critical Care</td></tr><tr><th scope="row">Agency spend avoided</th><td>Under $1.3M a year</td><td>After six months</td><td>Pause the roll-out to the remaining units</td></tr></tbody></table></div></div>
+              
+              <footer class="slide-footer">
+                <span class="source-footnote">Source: Northvale HR records and savings model, FY2026.</span>
+                <span class="slide-counter">Appendix 1</span>
               </footer>
             </section>
             

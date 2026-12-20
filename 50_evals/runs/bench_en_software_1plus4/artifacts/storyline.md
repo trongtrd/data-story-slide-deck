@@ -32,6 +32,43 @@ narrative_architecture:
   - slide_number: 4
     target_skeptic: Ruth Feldman (CFO)
     objection_neutralized: The $12M comes from Harbor renewal budget; opex stays flat.
+decision_audit:
+  constraints:
+  - item: Operating expense stays flat
+    kind: constraint
+    effect: The $12M comes from Harbor renewal budget; no new spend.
+    value: -12
+    source_cell_ref: reallocation.csv!R2C2
+    placement: main
+  strongest_alternative:
+    option: Keep the renewal budget on Harbor in Europe and Asia Pacific
+    result: Harbor falls fastest there, so the budget defends the shrinking base.
+    placement: main
+  flip_point:
+    input: Added Skyline revenue 2026F
+    value: 12
+    basis: Break-even when added revenue equals the $12M moved.
+    placement: appendix
+  range:
+    metric: Added Skyline revenue by 2026 ($M)
+    low: 40
+    base: 95
+    high: 95
+    basis: Base is the 2026F plan; low holds at the 2025F level; no input supports a higher case.
+    placement: main
+  gates_placement: appendix
+  gates:
+  - metric: Added Skyline revenue ($M)
+    threshold: 40
+    when: End of 2025
+    response: Return the renewal budget to Harbor for 2026.
+    basis: The 2025F plan in reallocation.csv.
+    placement: appendix
+  - metric: Harbor renewals in Middle East & Africa
+    threshold: Below the 2024 level
+    when: Mid-2025
+    response: Keep Harbor renewal effort there for 2026.
+    placement: appendix
 g2_gate_audit:
   G2_1_analyst_process_pruning: pass
   G2_2_complete_narrative_arc: pass
@@ -42,12 +79,12 @@ g2_gate_audit:
 approvals:
   G2:
     approved_by: Benchmark fixture (simulated user approval)
-    approved_at: '2026-11-05T01:16:05Z'
-    content_sha256: 4a7385716022bd72ba4383d9711a04cd42a83143153237773df2132007b0ec37
+    approved_at: '2026-12-11T13:59:16Z'
+    content_sha256: f2fe731f1375ae676219f8e8ed2280ec3d8e698b21c0e5cf2920219c96b19db3
   G3:
     approved_by: Benchmark fixture (simulated user approval)
-    approved_at: '2026-11-05T01:16:05Z'
-    content_sha256: 60bcaf991a0078d548beeaf9f40bf099a63a9b3ddd934bdbcbdc3287c1b311f4
+    approved_at: '2026-12-11T13:59:16Z'
+    content_sha256: 3c7fae1cce72b37977490c0895316d0f980c42738dff43e245fd08f569386d95
 ---
 
 # Checkpoint G2 & G3 — Storyline, Horizontal Logic & Visual Plan (`EX-002` benchmark)
@@ -67,6 +104,7 @@ approvals:
 3. **[Climax]** Skyline growth is expected to more than offset Harbor’s decline. *(10 words)*
 4. **[Resolution]** Move $12M from Harbor to Skyline to add $95M by 2026. *(11 words)*
 5. **[Appendix]** Skyline overtakes Harbor in 2025 except across the Middle East and Africa. *(12 words)*
+6. **[Appendix]** Two checks in 2025 show whether to keep shifting the budget. *(11 words)*
 
 ## 4. Two-Pass Title Compression & Storyboard Matrix (`G2.5`, `G2.6` — `PAT-TTL-001`)
 | Slide # | Arc Stage | Analytical Question | Pass 1 Verbose Draft | Pass 2 Final `Takeaway Title` | Tokens | Stakeholder |
@@ -76,6 +114,7 @@ approvals:
 | **3** | `Climax` | Will Skyline offset Harbor through 2026, overall and in each region? | *Looking at the total and all four regions together, Skyline’s growth is forecast to more than make up for Harbor’s decline.* | **Skyline growth is expected to more than offset Harbor’s decline.** | `10` | Portfolio Committee |
 | **4** | `Resolution` | What should we do with the FY2025 sales budget? | *We recommend moving twelve million dollars of renewal budget from Harbor to Skyline adoption, which the model says adds ninety-five million by 2026.* | **Move $12M from Harbor to Skyline to add $95M by 2026.** | `11` | Ruth Feldman (CFO) and Ines Carvalho (CRO) |
 | **5** | `Appendix` | In which regions is Skyline forecast to pass Harbor in 2025? | *Regional directors asked whether Skyline overtakes Harbor everywhere in 2025; the forecast says it does in three of four regions.* | **Skyline overtakes Harbor in 2025 except across the Middle East and Africa.** | `12` | Ines Carvalho (CRO) |
+| **6** | `Appendix` | What would make us move the budget back? | *The committee can approve the move now and reverse it for 2026 if Skyline misses its first-year plan.* | **Two checks in 2025 show whether to keep shifting the budget.** | `11` | Ruth Feldman (CFO) |
 
 ## 5. Checkpoint G3 — Visual & Layout Trade-Off Plan (`PAT-VIS-001`, `PAT-DSN-001`)
 | Slide # | Final `Takeaway Title` | Rejected Option | Selected Option & Trade-Off | Layout |
@@ -85,6 +124,7 @@ approvals:
 | **3** | **Skyline growth is expected to more than offset Harbor’s decline.** | Ten-line single chart (`Rejected`) | **1+4 grid of line charts** — *Shows:* The global crossover plus each region on its own scale. *Obscures:* Exact cross-region comparisons (different scales). | `1_plus_4_grid` |
 | **4** | **Move $12M from Harbor to Skyline to add $95M by 2026.** | Multi-row budget table (`Rejected`) | **Horizontal bars of budget moved vs. added revenue** — *Shows:* Return relative to the amount moved. *Obscures:* Timing within each year. | `one_sided_left_text` |
 | **5** | **Skyline overtakes Harbor in 2025 except across the Middle East and Africa.** | Grouped bars of eight values (`Rejected`) | **Horizontal connected dot plot sorted by Skyline’s lead** — *Shows:* The gap in each region and the one region where Harbor leads. *Obscures:* The path from 2020 to 2025 (slide 3). | `one_sided_right_text` |
+| **6** | **Two checks in 2025 show whether to keep shifting the budget.** | Bulleted list (`Rejected`) | **Table of the two checks with threshold, date and response** — *Shows:* What is checked, when and what happens next. *Obscures:* How likely each threshold is to be crossed. | `data_table` |
 
 ## 6. `CHK-REV-001` Part B Gate Checklist
 - [x] **`G2.1`**–**`G2.6`** passed; Section 5 confirmed at `G3`.

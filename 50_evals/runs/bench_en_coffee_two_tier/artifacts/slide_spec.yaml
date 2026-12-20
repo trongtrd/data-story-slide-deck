@@ -53,7 +53,7 @@ slides:
       color_tie_spans:
       - substring: Seasonal drinks fell
         color_hex: '#D95F02'
-        linked_series_or_category: focal series
+        linked_series_or_category: Seasonal drinks (5)
     no_triple_headline_repetition_verified: true
     chart_title: Average year-over-year sales change (%) by menu segment, FY2025
     direct_labels_mode: bar_values
@@ -64,7 +64,7 @@ slides:
       color_tie_spans:
       - substring: seasonal drinks averaged -7.8%
         color_hex: '#A74A02'
-        linked_series_or_category: focal series
+        linked_series_or_category: Seasonal drinks (5)
         bold: true
     recommendation_callout:
       text: Look inside the seasonal lineup before cutting it wholesale.
@@ -152,7 +152,7 @@ slides:
       color_tie_spans:
       - substring: Mint Chill and Hazelnut Cloud
         color_hex: '#D95F02'
-        linked_series_or_category: focal series
+        linked_series_or_category: Mint Chill Cold Brew
     no_triple_headline_repetition_verified: true
     chart_title: Year-over-year sales change (%) by drink, FY2025, ranked
     direct_labels_mode: bar_values
@@ -163,7 +163,7 @@ slides:
       color_tie_spans:
       - substring: by far less
         color_hex: '#A44E05'
-        linked_series_or_category: focal series
+        linked_series_or_category: Maple Oat Latte
         bold: true
     recommendation_callout:
       text: Replace Mint Chill and Hazelnut Cloud first; keep watching Maple Oat and Cocoa Crunch.
@@ -303,7 +303,7 @@ slides:
       color_tie_spans:
       - substring: 22 baristas short
         color_hex: '#D95F02'
-        linked_series_or_category: focal series
+        linked_series_or_category: Baristas
     no_triple_headline_repetition_verified: true
     chart_title: Store staff vs. plan by month (left) and year-end staff by role, plan vs. forecast (right)
     direct_labels_mode: series_endpoints
@@ -495,7 +495,7 @@ slides:
         color_tie_spans:
         - substring: 30 staff below plan
           color_hex: '#A74A02'
-          linked_series_or_category: focal series
+          linked_series_or_category: Staff (actual and forecast)
           bold: true
       panel_text: The gap widened from May, peaked at 37 in July and holds at 30 through December.
       shaded_deltas:
@@ -592,7 +592,7 @@ slides:
         color_tie_spans:
         - substring: Baristas
           color_hex: '#A74A02'
-          linked_series_or_category: focal series
+          linked_series_or_category: Baristas
           bold: true
       panel_text: Supervisors are 6 short and managers 2; bakers are on plan.
   claim_evidence_contract:
@@ -622,7 +622,7 @@ slides:
       color_tie_spans:
       - substring: recover $2.4M
         color_hex: '#D95F02'
-        linked_series_or_category: focal series
+        linked_series_or_category: Fill 22 barista roles
     no_triple_headline_repetition_verified: true
     chart_title: Six recovery initiatives compared on payoff and effort
     direct_labels_mode: bar_values
@@ -635,6 +635,7 @@ slides:
         linked_series_or_category: decision
         bold: true
     source_footnote: 'Source: Copperleaf FY2026 sales recovery model and operations effort ratings.'
+    basis_line: $1.5M from filling 22 barista roles + $0.9M from refreshing two seasonal drinks.
   visual_spec:
     render_mode: native_editable_chart
     g3_tradeoff_record:
@@ -719,7 +720,7 @@ slides:
         color_tie_spans:
         - substring: Barista hiring leads on payoff
           color_hex: '#A74A02'
-          linked_series_or_category: focal series
+          linked_series_or_category: Fill 22 barista roles
           bold: true
       column_heading: Payoff
     - panel_id: panel_effort
@@ -786,7 +787,7 @@ slides:
         color_tie_spans:
         - substring: 2 and 1
           color_hex: '#A74A02'
-          linked_series_or_category: focal series
+          linked_series_or_category: Fill 22 barista roles
           bold: true
       column_heading: Effort
   claim_evidence_contract:
@@ -798,6 +799,9 @@ slides:
       rendered_image_path: renders/slide_04.png
       zero_text_overlap_or_clipping: true
       compound_word_linebreak_safe: true
+    audit_refs:
+    - strongest_alternative
+    - range
 appendix_slides:
 - slide_id: slide_05
   slide_number: 5
@@ -1044,7 +1048,7 @@ appendix_slides:
       color_tie_spans:
       - substring: three slowest stores
         color_hex: '#D95F02'
-        linked_series_or_category: focal series
+        linked_series_or_category: Slowest stores
     no_triple_headline_repetition_verified: true
     chart_title: Sales change vs. average wait, by flagship store, FY2025
     direct_labels_mode: series_endpoints
@@ -1218,7 +1222,7 @@ appendix_slides:
       color_tie_spans:
       - substring: 22 of the 30 positions
         color_hex: '#D95F02'
-        linked_series_or_category: focal series
+        linked_series_or_category: Baristas
     no_triple_headline_repetition_verified: true
     chart_title: Year-end headcount against the plan of 760, by role
     direct_labels_mode: series_endpoints
@@ -1381,6 +1385,8 @@ appendix_slides:
       rendered_image_path: renders/slide_08.png
       zero_text_overlap_or_clipping: true
       compound_word_linebreak_safe: true
+    audit_refs:
+    - constraints[0]
 - slide_id: slide_09
   slide_number: 9
   arc_stage: appendix
@@ -1821,7 +1827,7 @@ appendix_slides:
       color_tie_spans:
       - substring: Harbor Street
         color_hex: '#D95F02'
-        linked_series_or_category: focal series
+        linked_series_or_category: Harbor Street
     no_triple_headline_repetition_verified: true
     chart_title: Average wait by daypart (min), all 48 stores, FY2025
     direct_labels_mode: series_endpoints
@@ -2770,6 +2776,107 @@ appendix_slides:
       rendered_image_path: renders/slide_14.png
       zero_text_overlap_or_clipping: true
       compound_word_linebreak_safe: true
+- slide_id: slide_15
+  slide_number: 15
+  arc_stage: appendix
+  analytical_question: What would make us hold part of the plan?
+  target_stakeholder: Kenji Watanabe (CFO)
+  layout_spec:
+    layout_type: data_table
+    upper_left_z_anchor: true
+    grid_alignment_verified: true
+  word_jobs:
+    takeaway_title:
+      text: Two checks tell us when to hold hiring or the menu.
+      token_count: 11
+      sentence_case_verified: true
+      active_verb_verified: true
+      color_tie_spans:
+      - substring: Two checks
+        color_hex: '#D95F02'
+        linked_series_or_category: decision checks
+    no_triple_headline_repetition_verified: true
+    direct_labels_mode: none_statement_slide
+    annotations:
+    - text: Below 6 filled roles, longer evening hours would recover more than hiring.
+      target_panel_id: none
+      anchor_data_point: '-'
+      color_tie_spans: []
+    source_footnote: 'Source: Copperleaf FY2026 sales recovery model, HR system and point-of-sale data.'
+  audience_need: The CFO needs to see when the spending can still be held before approving the hires.
+  table_spec:
+    g3_tradeoff_record:
+      selected_option_summary: Table of the two checks with threshold, date and response
+      shows: What is checked, when and what happens next.
+      obscures: How likely each threshold is to be crossed.
+      rejected_alternatives:
+      - Bulleted list
+    table_title: Checks on the FY2026 plan
+    columns:
+    - col_id: check
+      header: Check
+      kind: text
+    - col_id: act_if
+      header: Act if
+      kind: text
+    - col_id: when
+      header: When
+      kind: text
+    - col_id: response
+      header: Response
+      kind: text
+    rows:
+    - row_id: r_gate_1
+      cells:
+        check:
+          text: Barista roles filled
+        act_if:
+          text: Fewer than 11 of 22
+        when:
+          text: End of the first hiring wave
+        response:
+          text: Hold the second wave and review the hiring plan
+    - row_id: r_gate_2
+      cells:
+        check:
+          text: Seasonal drink sales vs. FY2024
+        act_if:
+          text: Below 0%
+        when:
+          text: Eight weeks after the refresh
+        response:
+          text: Withdraw the two new drinks
+  claim_evidence_contract:
+    claimed_construct_in_title: checks that hold the hiring or the menu refresh
+    plotted_metric_on_chart: Threshold, date and response per check
+    strict_claim_match_verified: true
+    numeric_source_traceability_verified: true
+    rendered_png_qa:
+      rendered_image_path: renders/slide_15.png
+      zero_text_overlap_or_clipping: true
+      compound_word_linebreak_safe: true
+    audit_refs:
+    - flip_point
+    - gates[0]
+    - gates[1]
+estimates:
+- estimate_id: fy26_recovery
+  label: FY2026 sales recovery of the two proposals ($M)
+  value: 2.4
+  formula: fill_roles + refresh_drinks
+  assumptions:
+  - Both proposals start in FY2026 and recover what the initiative review estimates for each.
+  drivers:
+  - driver_id: fill_roles
+    label: Fill 22 barista roles
+    value: 1.5
+    value_label: $1.5M
+    source_cell_ref: recovery.csv!R2C2
+  - driver_id: refresh_drinks
+    label: Refresh two seasonal drinks
+    value: 0.9
+    value_label: $0.9M
+    source_cell_ref: recovery.csv!R3C2
 g4_review_audit:
   status: agent_review_complete
   human_g4:

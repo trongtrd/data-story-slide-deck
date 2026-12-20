@@ -36,6 +36,7 @@ audience_map:
   resistance_assessment: none_identified
   resistance_reason: Buổi chia sẻ kết quả cho hội viên; không có đề xuất hay quyết định nào bị tranh chấp.
 action_contract:
+  objective: shared_understanding
   primary_action: Thống nhất cách đọc chung kết quả khảo sát năm 2026 để làm nền cho phần thảo luận chính sách.
   is_single_unbundled_action: true
   fallback_concession: Ghi nhận các điểm hội viên cần làm rõ để bổ sung trong báo cáo đầy đủ.
@@ -83,8 +84,8 @@ g1_gate_audit:
 approvals:
   G1:
     approved_by: Benchmark fixture (simulated user approval)
-    approved_at: '2026-11-05T19:08:07Z'
-    content_sha256: 3ca9cfb5861bee1b7ea3a74c0680d44c68a475ef18c81a95a212dc9ea33c8a7c
+    approved_at: '2026-12-11T13:59:17Z'
+    content_sha256: 82e6d486e4c0bf23811c6aa950426a3aac98874582745b6e49ffe56b47daeeca
 ---
 
 # Checkpoint G1 — Context Brief (`EX-004` benchmark: Hiệp hội Hợp tác xã Nông sản Sông Xanh (hư cấu))

@@ -178,3 +178,35 @@ When a secondary source (`SRC-SEC-*`) contradicts a primary *storytelling with d
 - **Secondary Position:** in a research paper the figures carry the results on their own and the prose explains why the problem matters, why the experiments were chosen and what follows; each story should stand without the other (`SRC-SEC-028`).
 - **Agent Analysis & Recommendation:** the two agree that each channel must work alone, but differ on what the words say. On a slide the words must state the finding, not only the reasons, because many viewers read only the title. Keep SWD: the text story is the chain of takeaway titles (`PRIN-STR-004`); take from the post only the test that the picture alone points at the evidence (`PAT-DSN-007`) and that the reasons for the comparison are named (proposed wording for `PRIN-TTL-003`).
 - **User Ruling:** SWD kept; the post's ideas are taken only as the tests above (`D-110`).
+
+### CONF-021 — A Character-Count Density Target per Content Slide
+- **Status:** ruled (see D-120)
+- **Stage:** DSN
+- **Primary Position (SWD):** Remove what does not help the message and let white space work; text density follows `delivery_mode`, lighter for live talks and self-sufficient but still decluttered for standalone decks (`PRIN-DSN-002`, `PRIN-PRS-001`; `SRC-SWD-000`, `SRC-SWD-006`). `CONF-016` already rejected a fill-the-slide gate (`D-078` §1).
+- **Secondary Position:** A content slide should carry roughly 600-1,100 characters of text, and sidebars and boxes three to five bullets, as measured on public consulting decks; a sparser slide is under-filled (`SRC-SEC-030` §2.5, the author's density rules).
+- **Agent Analysis & Recommendation:** Keep SWD. The target is the read-ahead consulting format, where the deck replaces the meeting; as a default it pushes agents to add text to reach a number, the failure `CONF-016` and `ANTI-DSN-002` guard against. The corpus behind the range is not published (`CONF-024`). Recommend no density target; leave a possible `read`-mode density option under `PRIN-PRS-001` to a later ruling, with thresholds set on our own benchmarks if ever wanted.
+- **User Ruling:** Keep SWD: no character-count density target; no density option opened now (`D-120` §1).
+
+### CONF-022 — Donut Charts for One to Four Shares, and Marimekko Charts
+- **Status:** ruled (see D-120)
+- **Stage:** VIS
+- **Primary Position (SWD):** Do not ask the audience to judge precise differences from angles or areas; pies and donuts with more than two slices are out for general audiences, and marimekko is an unfamiliar form that carries a learning tax (`PRIN-VIS-002`, `ANTI-VIS-002`, `ANTI-VIS-003`; `SRC-SWD-004`, `SRC-SWD-011`). `CONF-002` kept the ban (`D-026`).
+- **Secondary Position:** A donut suits one to four shares of a whole, and a marimekko shows market size and share at once; both are standard slide types in the source's catalogue (`SRC-SEC-030` §2.4, slide types).
+- **Agent Analysis & Recommendation:** Keep SWD. A single share is clearer as a big number or a part-to-whole bar; two to four shares read more precisely as a sorted bar or 100 % stacked bar; a marimekko asks readers to compare areas of rectangles with no shared baseline. No new form; the two-slice exception of `D-026` stays the only angle-based case.
+- **User Ruling:** Keep the ban: no donut beyond the two-slice exception of `D-026`, no marimekko (`D-120` §2).
+
+### CONF-023 — Web Research as a Data Path
+- **Status:** ruled (see D-120)
+- **Stage:** AI
+- **Primary Position (SWD):** Build the story from the data the presenter owns and has verified; agents never invent metrics or external benchmarks that are not in the user's inputs, and they flag missing data instead of filling it (`PRIN-AI-003`; `SRC-SWD-000`, `SRC-SWD-002`).
+- **Secondary Position:** When the brief has no data, the agent researches it on the web slide by slide, records a verbatim excerpt, source tier and date for each number, and a script re-opens each page to check the excerpt; deep decks need a second independent source for title and summary numbers (`SRC-SEC-030` §2.2, verification rules).
+- **Agent Analysis & Recommendation:** The two share the aim (no number without a source) and differ on who supplies the source. Web numbers are traceable but not verified by the presenter, carry definition mismatches (currency, period, geography), and move the suite from storytelling with the user's data towards research. Recommend keeping inputs-only as the default; the cheap part to adopt now is source tier and publication date for user-supplied reports (BACKLOG Priority 3). Any web path needs its own decision: opt-in per deck, numbers marked as external with tier and date, excerpt re-check, never for the focal number without the owner's confirmation at G3.
+- **User Ruling:** Inputs only stays the default; add source tier and publication date for user-supplied reports; no web data path in `v0.2` (`D-120` §3).
+
+### CONF-024 — Corpus Statistics as Rules
+- **Status:** ruled (see D-120)
+- **Stage:** REV
+- **Primary Position (SWD):** Our SWD sources give principles and worked examples, not numeric norms for title length or device frequency; numeric thresholds in our cards are project heuristics, to be labelled as such and tested on our own benchmarks (`BACKLOG.md`, "Knowledge cards" item).
+- **Secondary Position:** Rules A-01 to A-13 rank above general practice because the author measured them on 203 public consulting decks: title length medians, how often each conclusion device appears, density ranges (`SRC-SEC-030` §1).
+- **Agent Analysis & Recommendation:** The decks, the tagging and the method are not published, so the numbers cannot be checked or reproduced, and they describe one genre (read-ahead consulting decks) rather than our audiences. Recommend using them only as heuristics: a figure may prompt a check, but a threshold enters a card or the validator only after it is set or tested on our benchmarks, and the card labels it a project heuristic.
+- **User Ruling:** Heuristics only: a threshold enters a card or the validator only after it is set on our benchmarks and labelled a project heuristic (`D-120` §4).

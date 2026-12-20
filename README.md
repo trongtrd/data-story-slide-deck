@@ -11,7 +11,7 @@
 Seven agent skills with installers for Claude Code, Codex, Antigravity and ZCode. They follow the *storytelling with data* (SWD) approach and stop at four checkpoints where you approve the work. The output is a PowerPoint file with **native, editable charts**, plus an HTML version. Every number on a chart is checked against your input files.
 
 > [!NOTE]
-> **Release `v0.1.0`.** First stable release. What has been tested is listed in [Status and limitations](./40_plugin/README.md#status-and-limitations).
+> **Release `v0.2.0`.** New: turn a finished report into slides without changing what it concludes, see every planned chart drawn before you approve it, and stricter checks of titles, uncertainty and wording. What has been tested is listed in [Status and limitations](./40_plugin/README.md#status-and-limitations).
 
 [Quickstart](#quickstart) · [Why this exists](#why-this-exists) · [Gallery](#gallery) · [How it works](#how-it-works) · [Is this for you?](#is-this-for-you) · [FAQ](#faq) · [Tiếng Việt](./README.vi.md)
 
@@ -135,7 +135,7 @@ The seven skills: `deck-orchestrator` (entry point), `deck-context-griller` (G1)
 
 ## Evaluation
 
-Six benchmark decks, in English and Vietnamese, are scored on a 100-point rubric. Only machine-verified checks score, and a full score means the deck is mechanically sound; whether it tells the right story is still your call. The benchmarks, the rubric, the agent runs so far and the commands to run the checks are in [`50_evals/README.md`](./50_evals/README.md).
+Seven benchmark decks, in English and Vietnamese, are scored on a 100-point rubric. Only machine-verified checks score, and a full score means the deck is mechanically sound; whether it tells the right story is still your call. The benchmarks, the rubric, the agent runs so far and the commands to run the checks are in [`50_evals/README.md`](./50_evals/README.md).
 
 ---
 
@@ -180,7 +180,7 @@ data-story-slide-deck/
 ├── README.md, AGENTS.md    # for people / for AI agents
 ├── 00_admin/               # status, roadmap, backlog, decisions, conventions
 ├── 10_sources/SOURCES.md   # sources studied (notes stay private)
-├── 20_knowledge/           # 87 knowledge cards the skills apply
+├── 20_knowledge/           # 93 knowledge cards the skills apply
 ├── 30_design/              # workflow and artifact schemas
 ├── 40_plugin/              # the product: skills, scripts, installer
 └── 50_evals/               # benchmarks, rubric, and test scripts

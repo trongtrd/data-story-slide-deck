@@ -1,0 +1,328 @@
+# PRIN-AI-005 benchmark (fictional, Vietnamese): a finished analysis carried onto slides (`entry: compile`, D-131).
+# The source's conclusion states a saving (1,5 tỷ đồng) that its own cost table contradicts (4,4 - 3,2 = 1,2).
+run_id: bench_vi_xe_dien_compile
+example_card: PRIN-AI-005
+deck: {language: vi, delivery_mode: standalone, palette: blue}
+title_slide: {title: Chuyển 24 xe giao hàng nội thành sang xe điện trong năm 2027, audience_line: 'Ban giám đốc, hồ sơ đọc trước cuộc họp ngân sách', date: Tháng 11/2026, presenter: 'Chị Thảo, Trưởng nhóm phân tích vận tải'}
+
+context:
+  entry: compile
+  decision_units:
+    - {id: answer, kind: answer, critical: true, source_location: 'source_report.md!Kết luận', text: Nên chuyển 24 xe giao hàng nội thành sang xe điện trong năm 2027.}
+    - {id: price_condition, kind: condition, critical: true, source_location: 'source_report.md!Kết luận', text: Khuyến nghị này đúng khi giá điện còn dưới 4.000 đồng/kWh.}
+    - {id: saving, kind: claim, critical: true, source_location: 'source_report.md!Kết luận', text: 'Đội xe điện tiết kiệm 1,5 tỷ đồng mỗi năm so với xe xăng.'}
+    - {id: cost_ranking, kind: claim, critical: true, source_location: 'source_report.md!So sánh chi phí', text: 'Xe điện rẻ nhất với 3,2 tỷ đồng mỗi năm, tiếp theo là thuê ngoài 4,0 tỷ đồng và xe xăng 4,4 tỷ đồng.'}
+    - {id: battery, kind: claim, critical: true, source_location: 'source_report.md!So sánh chi phí', text: Chi phí thay pin sau năm thứ bảy chưa rõ nên chưa tính vào bảng.}
+    - {id: range, kind: claim, critical: true, source_location: 'source_report.md!Khả năng vận hành', text: 'Tuyến dài nhất chạy 132 km mỗi ngày, dưới tầm chạy 160 km của một lần sạc.'}
+    - {id: outsourcing, kind: alternative, critical: true, source_location: 'source_report.md!So sánh chi phí', text: 'Thuê ngoài không cần vốn đầu tư nhưng tốn hơn xe điện 0,8 tỷ đồng mỗi năm.'}
+    - {id: cost_gate, kind: gate, critical: true, source_location: 'source_report.md!Điểm kiểm tra', text: 'Sau sáu tháng, dừng mua thêm xe nếu chi phí cả đội vượt 3,6 tỷ đồng mỗi năm.'}
+    - {id: drivers, kind: claim, critical: false, source_location: 'source_report.md!Khả năng vận hành', text: 'Trong đợt chạy thử, 17 trong 20 tài xế thích xe điện hơn.'}
+  org: Siêu thị Vườn Xanh (hư cấu)
+  room: Họp ngân sách năm 2027 của ban giám đốc
+  decision_maker:
+    name_or_role: Anh Khải (Tổng giám đốc)
+    decision_authority: Phê duyệt ngân sách đầu tư xe năm 2027
+    core_priority: Giảm chi phí giao hàng mà không làm gián đoạn tuyến nội thành
+  allies:
+    - name_or_role: Chị Thảo (Trưởng nhóm phân tích vận tải)
+      priority: Đội xe nội thành có chi phí thấp và ổn định
+      evidence_needed: Chi phí mỗi năm của ba phương án trên cùng quãng đường
+  skeptics:
+    - name_or_role: Chị Vân (Giám đốc tài chính)
+      core_bias_or_fear: Muốn thuê ngoài để không phải bỏ vốn mua xe.
+      required_reframe_or_proof: Slide 3 đặt xe điện cạnh phương án thuê ngoài với đủ khấu hao và lãi vay.
+  primary_action: Phê duyệt chuyển 24 xe giao hàng nội thành sang xe điện trong năm 2027.
+  fallback: Chuyển trước 8 xe ở hai quận trung tâm rồi quyết định phần còn lại sau sáu tháng.
+  benefits:
+    - Chi phí đội xe giảm từ 4,4 xuống 3,2 tỷ đồng mỗi năm.
+    - Mọi tuyến nội thành vẫn chạy trọn ngày với một lần sạc.
+  risks:
+    - Đội xe xăng tiếp tục tốn 4,4 tỷ đồng mỗi năm.
+    - Nhiên liệu vẫn là khoản chi lớn nhất và biến động theo giá xăng.
+  big_idea:
+    sentence: Chuyển đội xe nội thành sang xe điện sẽ giảm chi phí giao hàng mỗi năm khi giá điện còn dưới 4.000 đồng/kWh.
+    point_of_view: Chuyển đội xe nội thành sang xe điện khi giá điện còn dưới 4.000 đồng/kWh
+    stakes_clause: giảm chi phí giao hàng mỗi năm
+    phrasing_mode: directional
+    phrasing_rationale: Bản phân tích đã chốt kết luận kèm điều kiện giá điện; mức tiết kiệm xuất hiện ở slide 3 cùng bảng chi phí.
+
+report: |
+  # Siêu thị Vườn Xanh — Phân tích đội xe giao hàng nội thành (dữ liệu hư cấu cho benchmark)
+
+  ## Kết luận
+
+  Nên chuyển 24 xe giao hàng nội thành sang xe điện trong năm 2027. Khuyến nghị này đúng khi giá điện còn dưới 4.000 đồng/kWh. Đội xe điện tiết kiệm 1,5 tỷ đồng mỗi năm so với xe xăng.
+
+  ## So sánh chi phí
+
+  Ba phương án được tính trên cùng quãng đường 720.000 km mỗi năm, với giá điện hiện nay 2.000 đồng/kWh. Chi phí xe điện và xe xăng đã gồm năng lượng, bảo dưỡng, khấu hao và lãi vay. Xe điện rẻ nhất với 3,2 tỷ đồng mỗi năm, tiếp theo là thuê ngoài 4,0 tỷ đồng và xe xăng 4,4 tỷ đồng. Thuê ngoài không cần vốn đầu tư nhưng tốn hơn xe điện 0,8 tỷ đồng mỗi năm. Chi phí thay pin sau năm thứ bảy chưa rõ nên chưa tính vào bảng.
+
+  Đội xe xăng hiện tốn 2,1 tỷ đồng nhiên liệu, 1,4 tỷ đồng khấu hao và lãi vay, 0,9 tỷ đồng bảo dưỡng mỗi năm.
+
+  ## Độ nhạy theo giá điện
+
+  Mỗi 1.000 đồng/kWh tăng thêm làm chi phí đội xe điện tăng 0,4 tỷ đồng mỗi năm. Ở mức 4.000 đồng/kWh, xe điện tốn bằng thuê ngoài.
+
+  ## Khả năng vận hành
+
+  Tuyến dài nhất chạy 132 km mỗi ngày, dưới tầm chạy 160 km của một lần sạc. Trong đợt chạy thử, 17 trong 20 tài xế thích xe điện hơn.
+
+  ## Điểm kiểm tra
+
+  Sau sáu tháng, dừng mua thêm xe nếu chi phí cả đội vượt 3,6 tỷ đồng mỗi năm. Hằng quý, xem lại phương án thuê ngoài nếu giá điện chạm 4.000 đồng/kWh.
+
+datasets:
+  petrol_cost:
+    columns: [item, billion_vnd_per_year]
+    rows:
+      - [Nhiên liệu, 2.1]
+      - [Khấu hao và lãi vay, 1.4]
+      - [Bảo dưỡng, 0.9]
+  option_cost:
+    columns: [option, billion_vnd_per_year]
+    rows:
+      - [Xe điện, 3.2]
+      - [Thuê ngoài, 4.0]
+      - [Xe xăng hiện nay, 4.4]
+  routes:
+    columns: [route, km_per_day]
+    rows:
+      - [Thủ Đức, 132]
+      - [Bình Tân, 118]
+      - [Gò Vấp, 104]
+      - [Quận 7, 92]
+      - [Tân Bình, 81]
+      - [Quận 1, 73]
+  price_sensitivity:
+    columns: [vnd_per_kwh, electric, outsourcing, petrol]
+    rows:
+      - ['2.000', 3.2, 4.0, 4.4]
+      - ['3.000', 3.6, 4.0, 4.4]
+      - ['4.000', 4.0, 4.0, 4.4]
+      - ['5.000', 4.4, 4.0, 4.4]
+
+storyline:
+  unit_map:
+    - {unit: answer, slides: [5]}
+    - {unit: price_condition, slides: [4, 5]}
+    - {unit: saving, slides: [3]}
+    - {unit: cost_ranking, slides: [3]}
+    - {unit: battery, slides: [3]}
+    - {unit: outsourcing, slides: [3]}
+    - {unit: range, slides: [2]}
+    - {unit: cost_gate, slides: [6]}
+    - {unit: drivers, omitted: true, reason: Không ảnh hưởng tới quyết định ngân sách; nhắc khi được hỏi.}
+  corrections:
+    - location: source_report.md!Kết luận
+      old: 1,5 tỷ đồng
+      new: 1,2 tỷ đồng
+      evidence: 'Bảng chi phí của chính báo cáo (option_cost.csv): 4,4 - 3,2 = 1,2 tỷ đồng mỗi năm.'
+      affected_slides: [3]
+  decision_audit:  # PAT-STR-005: filled from the source's own alternative, sensitivity and gates
+    constraints:
+      - {item: Giá điện, kind: constraint, effect: 'Mỗi 1.000 đồng/kWh tăng thêm làm chi phí đội xe điện tăng 0,4 tỷ đồng mỗi năm.', value: 0.4, source_cell_ref: 'source_report.md!Độ nhạy theo giá điện', placement: main}
+    strongest_alternative: {option: Thuê ngoài toàn bộ tuyến nội thành, result: 'Không cần vốn đầu tư, tốn 4,0 tỷ đồng mỗi năm.', value: 4.0, source_cell_ref: 'option_cost.csv!R3C2', placement: main}
+    flip_point: {input: Giá điện (đồng/kWh), value: 4000, basis: 'Chi phí xe điện 3,2 + 0,4 x 2 = 4,0 tỷ đồng, bằng thuê ngoài.', placement: main}
+    range: {metric: Tiết kiệm mỗi năm so với xe xăng (tỷ đồng), low: 0.8, base: 1.2, high: 1.2, basis: 'Cơ sở 4,4 - 3,2; mức thấp ở giá điện 3.000 đồng/kWh là 4,4 - 3,6; nguồn không có mức cao hơn.', placement: main}
+    gates_placement: appendix
+    gates:
+      - {metric: Chi phí cả đội xe điện (tỷ đồng mỗi năm), threshold: 3.6, when: Sau sáu tháng, response: Dừng mua thêm xe., basis: Điểm kiểm tra của báo cáo., placement: appendix}
+      - {metric: Giá điện (đồng/kWh), threshold: 4000, when: Hằng quý, response: Xem lại phương án thuê ngoài., basis: Điểm lật., placement: appendix}
+  tension: Đội xe xăng tốn 4,4 tỷ đồng mỗi năm, còn thuê ngoài trông nhẹ vốn nhưng không phải là cách rẻ nhất.
+  withheld: 4
+  pruned:
+    - {item: Khảo sát tài xế trong đợt chạy thử, disposition: speaker_notes, reason: Không ảnh hưởng tới quyết định ngân sách; trả lời khi được hỏi.}
+    - {item: Cách ước tính quãng đường của từng xe, disposition: speaker_notes, reason: Ba phương án dùng chung một quãng đường nên không đổi thứ hạng.}
+  climax:
+    slide_numbers: [3]
+    human_or_operational_peak: Cả sáu tuyến nội thành chạy trọn ngày với một lần sạc.
+    financial_or_strategic_peak: Xe điện tốn ít hơn xe xăng 1,2 tỷ đồng mỗi năm.
+  skeptic_slides:
+    - {slide_number: 3, target_skeptic: Chị Vân (Giám đốc tài chính), objection_neutralized: 'Đã tính khấu hao và lãi vay, xe điện vẫn rẻ hơn thuê ngoài 0,8 tỷ đồng mỗi năm.'}
+
+qa:
+  - skeptic_name_or_role: Chị Vân (Giám đốc tài chính)
+    predicted_question: Vì sao không thuê ngoài để khỏi bỏ vốn mua xe?
+    evidence_backed_response: Chi phí xe điện ở slide 3 đã gồm khấu hao và lãi vay mà vẫn thấp hơn thuê ngoài 0,8 tỷ đồng mỗi năm; slide 4 cho thấy mức giá điện làm hai phương án ngang nhau.
+    supporting_slide_numbers: [3, 4]
+  - skeptic_name_or_role: Anh Khải (Tổng giám đốc)
+    predicted_question: Nếu giá điện tăng thì dừng lại thế nào?
+    evidence_backed_response: Phụ lục slide 6 nêu hai mốc kiểm tra, gồm chi phí cả đội sau sáu tháng và giá điện hằng quý.
+    supporting_slide_numbers: [6]
+
+estimates:
+  - estimate_id: annual_saving
+    value: 1.2
+    formula: petrol - electric
+    drivers:
+      - {driver_id: petrol, label: Chi phí xe xăng, value: 4.4, value_label: '4,4', source_cell_ref: 'option_cost.csv!R4C2'}
+      - {driver_id: electric, label: Chi phí xe điện, value: 3.2, value_label: '3,2', source_cell_ref: 'option_cost.csv!R2C2'}
+    assumptions: [Cùng quãng đường 720.000 km mỗi năm và giá điện 2.000 đồng/kWh.]
+
+slides:
+  - arc: plot
+    layout: one_sided_right_text
+    title: Nhiên liệu là khoản lớn nhất của đội xe xăng, 2,1 tỷ đồng mỗi năm.
+    tie: [Nhiên liệu]
+    tie_link: Nhiên liệu
+    pass1: Trong 4,4 tỷ đồng mà đội xe xăng nội thành tốn mỗi năm, nhiên liệu là khoản lớn nhất với 2,1 tỷ đồng.
+    question: Đội xe xăng đang tốn tiền vào đâu?
+    stakeholder: Anh Khải (Tổng giám đốc)
+    chart_title: Chi phí đội xe xăng theo khoản mục (tỷ đồng mỗi năm)
+    axis: {x: Khoản mục, y: Tỷ đồng mỗi năm}
+    labels_mode: bar_values
+    rec: {kind: implication, text: 'Tổng cộng 4,4 tỷ đồng mỗi năm, là mốc để so với xe điện và thuê ngoài.', tie: ['4,4 tỷ đồng']}
+    footnote: 'Nguồn: Phân tích đội xe giao hàng nội thành Vườn Xanh, năm 2026; 24 xe.'
+    g3: {selected: Biểu đồ thanh ngang xếp theo giá trị, shows: Khoản nào lớn nhất trong chi phí hiện nay., obscures: Biến động theo tháng., rejected: [Biểu đồ tròn]}
+    claim: {construct: nhiên liệu là khoản lớn nhất, metric: Chi phí đội xe xăng theo khoản mục (tỷ đồng mỗi năm)}
+    panels:
+      - id: panel_petrol
+        family: horizontal_bar_chart
+        title: Đội 24 xe hiện nay
+        categories: [Nhiên liệu, Khấu hao và lãi vay, Bảo dưỡng]
+        y: [0, 2.5]
+        format: '0.0'
+        series:
+          - name: Chi phí mỗi năm
+            role: context
+            labels: bar_end
+            label: '{v:.1f}'
+            base: {dataset: petrol_cost, column: billion_vnd_per_year}
+            category_key: {column: item, values: [Nhiên liệu, Khấu hao và lãi vay, Bảo dưỡng]}
+            highlight: {Nhiên liệu: focal}
+
+  - arc: rising_action
+    layout: one_sided_right_text
+    title: Cả sáu tuyến nội thành đều nằm trong tầm chạy của một lần sạc.
+    tie: [nằm trong tầm chạy]
+    tie_link: Thủ Đức
+    pass1: Tuyến dài nhất chạy 132 km mỗi ngày trong khi xe điện chạy được 160 km mỗi lần sạc, nên không tuyến nào phải sạc giữa ngày.
+    question: Xe điện có chạy hết các tuyến nội thành trong ngày không?
+    stakeholder: Anh Khải (Tổng giám đốc)
+    chart_title: Quãng đường mỗi ngày theo tuyến (km)
+    axis: {x: Tuyến, y: Quãng đường (km)}
+    labels_mode: bar_values
+    annotations:
+      - {text: 'Tuyến dài nhất là Thủ Đức với 132 km mỗi ngày, dưới tầm chạy 160 km của một lần sạc.', anchor: Thủ Đức}
+    rec: {kind: implication, text: Mỗi xe chỉ cần một lần sạc cho cả ngày giao hàng.}
+    footnote: 'Nguồn: Phân tích đội xe giao hàng nội thành Vườn Xanh, năm 2026; sáu tuyến.'
+    g3: {selected: Biểu đồ thanh ngang xếp theo quãng đường, shows: Tuyến dài nhất so với tầm chạy của xe., obscures: Quãng đường theo từng ngày trong tuần., rejected: [Bản đồ tuyến]}
+    claim: {construct: mọi tuyến nằm trong tầm chạy một lần sạc, metric: Quãng đường mỗi ngày theo tuyến (km)}
+    panels:
+      - id: panel_routes
+        family: horizontal_bar_chart
+        title: Sáu tuyến nội thành
+        categories: [Thủ Đức, Bình Tân, Gò Vấp, Quận 7, Tân Bình, Quận 1]
+        y: [0, 180]
+        format: '0'
+        series:
+          - name: Quãng đường
+            role: context
+            labels: bar_end
+            label: '{v:.0f}'
+            base: {dataset: routes, column: km_per_day}
+            category_key: {column: route, values: [Thủ Đức, Bình Tân, Gò Vấp, Quận 7, Tân Bình, Quận 1]}
+            highlight: {Thủ Đức: focal}
+
+  - arc: climax
+    layout: one_sided_right_text
+    title: Xe điện tiết kiệm 1,2 tỷ đồng mỗi năm so với xe xăng.
+    audit_refs: [strongest_alternative, range]
+    tie: [Xe điện]
+    tie_link: Xe điện
+    pass1: Tính đủ năng lượng, bảo dưỡng, khấu hao và lãi vay, đội xe điện tốn 3,2 tỷ đồng mỗi năm, ít hơn xe xăng 1,2 tỷ đồng và ít hơn thuê ngoài 0,8 tỷ đồng.
+    question: Phương án nào rẻ nhất trên cùng quãng đường?
+    stakeholder: Chị Vân (Giám đốc tài chính)
+    chart_title: Chi phí cả đội 24 xe theo phương án (tỷ đồng mỗi năm)
+    axis: {x: Phương án, y: Tỷ đồng mỗi năm}
+    labels_mode: bar_values
+    annotations:
+      - {text: 'Thuê ngoài không cần vốn đầu tư nhưng tốn hơn xe điện 0,8 tỷ đồng mỗi năm.', anchor: Thuê ngoài}
+    rec: {kind: implication, text: 'Chi phí xe điện đã gồm khấu hao và lãi vay, nên so được thẳng với giá thuê ngoài.'}
+    basis_line: 'xe xăng 4,4 − xe điện 3,2 = 1,2 tỷ đồng mỗi năm.'
+    reading_note: Chi phí thay pin sau năm thứ bảy chưa rõ nên chưa tính vào biểu đồ.
+    footnote: 'Nguồn: Phân tích đội xe giao hàng nội thành Vườn Xanh, năm 2026; 720.000 km mỗi năm, giá điện 2.000 đồng/kWh.'
+    g3: {selected: Biểu đồ thanh ngang ba phương án, shows: Thứ hạng và khoảng chênh giữa ba phương án., obscures: Cơ cấu chi phí của từng phương án., rejected: [Biểu đồ cột chồng theo khoản mục]}
+    claim: {construct: 'xe điện rẻ hơn xe xăng 1,2 tỷ đồng mỗi năm', metric: Chi phí cả đội theo phương án (tỷ đồng mỗi năm)}
+    panels:
+      - id: panel_options
+        family: horizontal_bar_chart
+        title: Cùng quãng đường 720.000 km
+        categories: [Xe điện, Thuê ngoài, Xe xăng hiện nay]
+        y: [0, 5]
+        format: '0.0'
+        series:
+          - name: Chi phí mỗi năm
+            role: context
+            labels: bar_end
+            label: '{v:.1f}'
+            base: {dataset: option_cost, column: billion_vnd_per_year}
+            category_key: {column: option, values: [Xe điện, Thuê ngoài, Xe xăng hiện nay]}
+            highlight: {Xe điện: focal}
+
+  - arc: falling_action
+    layout: one_sided_right_text
+    title: Xe điện rẻ nhất khi giá điện còn dưới 4.000 đồng/kWh.
+    audit_refs: ['constraints[0]', flip_point]
+    tie: [Xe điện rẻ nhất]
+    tie_link: Xe điện
+    pass1: Chi phí đội xe điện tăng theo giá điện và bằng phương án thuê ngoài khi giá điện chạm 4.000 đồng/kWh.
+    question: Giá điện đến mức nào thì xe điện không còn rẻ nhất?
+    stakeholder: Chị Vân (Giám đốc tài chính)
+    chart_title: Chi phí cả đội theo giá điện (tỷ đồng mỗi năm)
+    axis: {x: Giá điện (đồng/kWh), y: Tỷ đồng mỗi năm}
+    annotations:
+      - {text: 'Giá điện là rủi ro cần xem lại hằng quý: mỗi 1.000 đồng tăng thêm cộng 0,4 tỷ đồng vào chi phí mỗi năm.', anchor: '4.000'}
+    rec: {kind: implication, text: 'Ở giá hiện nay 2.000 đồng/kWh, thuê ngoài đắt hơn 0,8 tỷ đồng mỗi năm.'}
+    footnote: 'Nguồn: Phân tích đội xe giao hàng nội thành Vườn Xanh, năm 2026; 720.000 km mỗi năm.'
+    g3: {selected: Biểu đồ đường ba phương án theo giá điện, shows: Mức giá điện làm xe điện ngang với thuê ngoài., obscures: Khả năng giá điện đạt từng mức., rejected: [Bảng chi phí theo giá điện]}
+    claim: {construct: xe điện rẻ nhất khi giá điện dưới 4.000 đồng/kWh, metric: Chi phí cả đội theo giá điện (tỷ đồng mỗi năm)}
+    panels:
+      - id: panel_price
+        family: line_chart
+        title: Bốn mức giá điện
+        categories: ['2.000', '3.000', '4.000', '5.000']
+        y: [0, 5]
+        format: '0'
+        series:
+          - {name: Xe xăng, role: context, labels: right_endpoint, label: '{v:.1f}', base: {dataset: price_sensitivity, column: petrol}, category_key: {column: vnd_per_kwh, values: ['2.000', '3.000', '4.000', '5.000']}}
+          - {name: Thuê ngoài, role: context, labels: right_endpoint, label: '{v:.1f}', base: {dataset: price_sensitivity, column: outsourcing}, category_key: {column: vnd_per_kwh, values: ['2.000', '3.000', '4.000', '5.000']}}
+          - {name: Xe điện, role: focal, labels: both_endpoints, label: '{v:.1f}', base: {dataset: price_sensitivity, column: electric}, category_key: {column: vnd_per_kwh, values: ['2.000', '3.000', '4.000', '5.000']}}
+
+  - arc: resolution
+    layout: statement_or_transition
+    title: Duyệt chuyển 24 xe sang xe điện khi giá điện còn dưới 4.000 đồng/kWh.
+    tie: [Duyệt chuyển 24 xe]
+    tie_link: Chuyển 24 xe
+    pass1: Đề nghị ban giám đốc phê duyệt chuyển 24 xe giao hàng nội thành sang xe điện trong năm 2027, với điều kiện giá điện còn dưới 4.000 đồng/kWh.
+    question: Ban giám đốc cần duyệt điều gì?
+    stakeholder: Anh Khải (Tổng giám đốc)
+    chart_title: Quyết định cần chốt và ba bước thực hiện
+    rec:
+      text: 'Chuyển toàn bộ xe giao hàng nội thành trong năm 2027 (dự phòng: 8 xe ở hai quận trung tâm trước).'
+      tie: [trong năm 2027]
+    steps:
+      - {title: 'Bước 1: Duyệt ngân sách', description: Đưa 24 xe điện vào ngân sách đầu tư năm 2027.}
+      - {title: 'Bước 2: Đổi xe', description: Thay xe xăng trên cả sáu tuyến nội thành trong năm 2027.}
+      - {title: 'Bước 3: Kiểm tra sau sáu tháng', description: 'Dừng mua thêm xe nếu chi phí cả đội vượt 3,6 tỷ đồng mỗi năm.'}
+    footnote: 'Nguồn: Phân tích đội xe giao hàng nội thành Vườn Xanh, năm 2026; nhắc lại slide 2–4.'
+    claim: {construct: phê duyệt chuyển đội xe sang xe điện kèm điều kiện giá điện, metric: Đề xuất quyết định (không có biểu đồ)}
+
+  - arc: appendix
+    layout: data_table
+    title: Hai mốc kiểm tra cho biết khi nào nên dừng hoặc đổi phương án.
+    audit_refs: ['gates[0]', 'gates[1]']
+    tie: [Hai mốc kiểm tra]
+    tie_link: mốc kiểm tra
+    pass1: Bản phân tích đặt hai mốc kiểm tra để dừng mua thêm xe hoặc xem lại phương án thuê ngoài.
+    question: Khi nào nên dừng hoặc đổi phương án?
+    stakeholder: Anh Khải (Tổng giám đốc)
+    audience_need: Tổng giám đốc cần biết điểm dừng trước khi duyệt ngân sách.
+    footnote: 'Nguồn: Phân tích đội xe giao hàng nội thành Vườn Xanh, năm 2026.'
+    g3: {selected: 'Bảng hai mốc với ngưỡng, thời điểm và cách xử lý', shows: 'Theo dõi gì, khi nào và làm gì tiếp.', obscures: Khả năng vượt từng ngưỡng., rejected: [Danh sách gạch đầu dòng]}
+    claim: {construct: ngưỡng dừng hoặc đổi phương án, metric: 'Ngưỡng, thời điểm và cách xử lý của từng chỉ số'}
+    gate_table:
+      title: Theo dõi sau khi chuyển xe
+      checks:
+        - {check: Chi phí cả đội xe điện, act_if: 'Vượt 3,6 tỷ đồng mỗi năm'}
+        - {check: Giá điện, act_if: Chạm 4.000 đồng/kWh}

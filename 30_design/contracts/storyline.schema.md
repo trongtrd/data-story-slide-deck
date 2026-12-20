@@ -4,7 +4,7 @@
 > **Produced By:** `deck-storyline-builder` (Sections 1–4 at `Checkpoint Gate G2`) & extended by `deck-visual-planner` (Section 5 at `Checkpoint Gate G3`)
 > **Gates:** `Checkpoint Gate G2` (Mandatory Storyline & `Horizontal Logic` Stop) and `Checkpoint Gate G3` (Lightweight Visual Plan Table Approval)
 > **Enforces Checklist:** [`CHK-REV-001`](../../20_knowledge/checklists/CHK-REV-001_context-and-storyline-gate-checklist.md) Part B (`G2.1` through `G2.6`) + `PAT-VIS-001` (`G3` Trade-Off Prototyping)
-> **Related Cards:** `PRIN-STR-001..004`, `PAT-STR-001..002`, `ANTI-STR-001`, `PRIN-TTL-001`, `PAT-TTL-001`, `ANTI-TTL-001`, `LANG-EN`, `LANG-VI`, `PRIN-VIS-001..003`, `PAT-VIS-001..002`, `ANTI-VIS-001..002`
+> **Related Cards:** `PRIN-STR-001..004`, `PAT-STR-001..002`, `PAT-STR-005`, `PRIN-AI-005`, `ANTI-STR-001`, `PRIN-TTL-001`, `PAT-TTL-001`, `ANTI-TTL-001`, `LANG-EN`, `LANG-VI`, `PRIN-VIS-001..003`, `PAT-VIS-001..002`, `ANTI-VIS-001..002`
 
 ---
 
@@ -21,10 +21,15 @@
 | **`G2.1` Analyst-Process Pruning** (`PRIN-STR-002`, `ANTI-AI-002`) | Main slide sequence excludes project chronology, data cleaning steps, rejected options, and non-decisive breakdowns. When the audience assesses the method (`D-046`), data, method and limitations content sits in the main deck or the appendix, or `methods_omitted_reason` says why not. | `pruned_analyst_artifacts[]` + Section 1 (`Analyst-Process Pruning Log`) |
 | **`G2.2` Complete `Narrative Arc` Mapping** (`PRIN-STR-003`, `ANTI-STR-001`) | Every slide is mapped to `Plot`, `Rising Action`, `Climax`, `Falling Action`, or `Resolution` (or `Story Mountain` for $\le 5$ slides), with an unhedged `Climax` tailored to the room: human/financial stakes for `decision`, principal finding, scope and open question for `shared_understanding` (`D-119`). | `narrative_architecture.arc_model`, `narrative_architecture.climax_design`, `slides[].arc_stage` + Section 2 |
 | **`G2.3` Evidence-Before-Indictment Sequencing** (`PAT-STR-001`, `PAT-STR-002`) | Rising-action evidence precedes overarching status-quo indictments when skeptics exist; split arguments are consolidated for momentum; explicit skeptic-reframe slide appears in `Falling Action` only when skeptics are mapped; with `resistance_assessment: none_identified` the list is empty (`D-035`). | `narrative_architecture.withheld_indictment_slide`, `narrative_architecture.consolidated_arguments[]`, `narrative_architecture.skeptic_objection_slides[]` + Section 2 |
+| **`G2` Decision Audit** (`PAT-STR-005`, `D-121`, `D-129`) | With `objective: decision`, the recommendation is tested before G2 locks: binding constraints and known costs, the strongest alternative, the flip point, a low/base/high range and two to five decision gates; each finding is placed in the main deck, the appendix or dropped with a reason, every number is traced, and no title states the low or high case as if it were the base. Warnings only. | `decision_audit` |
+| **`G2` Finished Analysis Kept** (`PRIN-AI-005`, `D-131`) | With `entry: compile` in the brief, every critical decision unit has a slide or an owner-approved omission, and every correction to the source is on record with its place, both values, the evidence and the slides it affects. Every critical sentence that compares is tested against its table rows; `deckctl.py stamp --gate G2` refuses the storyline while one is unchecked, or weak or contradicted without the owner's decision (`D-145`). The rest are warnings. | `unit_map[]`, `corrections[]`, `claim_checks[]` |
 | **`G2.4` `Horizontal Logic` Verification** (`PRIN-STR-004`) | Reading only the ordered list of `Takeaway Titles` from Slide 1 to Slide $N$ tells the complete story and proves the `Big Idea` without inspecting slide bodies. | `horizontal_logic_backbone[]` + Section 3 (`Standalone Horizontal Logic Readout`) |
 | **`G2.5` Actionable Insight Over Chart Narration** (`PRIN-TTL-001`, `ANTI-TTL-001`) | Zero noun-phrase topic labels ("Background", "Q3 Data") and zero passive descriptions of chart geometry ("X went up in Q3"); every title states an implication, consequence, or action. | `slides[].so_what_implication`, `slides[].is_chart_narration: false`, `slides[].is_topic_label: false` + Section 4 |
 | **`G2.6` Two-Pass Title Compression & `LANG-*` Compliance** (`PAT-TTL-001`, `LANG-EN`, `LANG-VI`) | Every `Takeaway Title` undergoes Pass 1 $\rightarrow$ Pass 2 compression, uses Sentence case and an active finite verb, and obeys hard length limits (`LANG-EN` $\le 12$ words; `LANG-VI` $\le 20$ syllables). | `slides[].draft_1_verbose_title`, `slides[].takeaway_title`, `slides[].token_count`, `slides[].sentence_case_verified` + Section 4 |
 | **`G3` Visual Trade-Off Prototyping** (`PAT-VIS-001`, `PRIN-VIS-001..003`) | Each data slide evaluates 2–3 familiar workhorse visual options, explicitly comparing what each `shows` vs. `obscures` before locking the layout for `slide_spec.yaml`. | `g3_visual_plan[]` + Section 5 (`Checkpoint G3 Visual & Layout Plan Table`) |
+| **`G3` Plan Kept by the Build** (`D-138`) | The spec keeps the title, chart family, layout, amount of data and number of cards of the approved table. The "Selected Option & Layout" cell names them in backticks by their schema names (`dot_whisker_chart`, `one_sided_right_text`) and gives the planned number of values as `values: 40` and of text cards and strips beside or under the exhibit as `cards: 2` (the callout, the recommendation line and each step card; `D-143`); what it does not name is not checked. A slide that differs is warned on the spec unless it records a change the owner accepted. | Section 5 + `claim_evidence_contract.plan_change` |
+| **`G3` Exhibits Drawn First** (`D-144`) | Every row that names a chart family or `data_table` has its exhibit in `artifacts/g3_draft.yaml` (fields of `slide_spec.yaml`), drawn by `deckctl.py draft` without errors: labels, headline and table fit, `values:` and `cards:` match, significant estimates left out are recorded. `stamp --gate G3` refuses the plan otherwise. | `artifacts/g3_draft.yaml` + `renders/g3_draft/` |
+| **`G3` Source's Own Figures** (`PRIN-AI-005`, `D-134`) | With `entry: compile`, a decision unit with `source_figure` gets that figure rebuilt natively as its first option; another form, or no exhibit, is named in the table with its reason. Warned on the spec, not here. | Section 5 + `claim_evidence_contract.source_figure_dropped` |
 
 ---
 
@@ -54,7 +59,7 @@ pruned_analyst_artifacts:
 # methods_omitted_reason: "<D-046: only when the audience assesses the method and the deck still carries no data, method or limitations content>"
 
 # Evidence ledger (D-040) — required when context_brief.study_design is set. Key variables per research question,
-# null results included; the validator checks each cell's significance stars and sign. Titles may not contradict it.
+# null results included; the validator checks each cell's stars, or its row's p-value or interval, and its sign. Titles may not contradict it.
 # evidence_ledger:
 #   - question: "<RQ1: …>"
 #     variable: "<Renter vs mortgagor>"
@@ -88,6 +93,69 @@ narrative_architecture:
     - slide_number: 9
       target_skeptic: "<Name/Role from context_brief.md>"
       objection_neutralized: "<How this slide resolves their specific fear>"
+
+# PAT-STR-005 (D-121, D-129): decision audit, required (as a warning) for objective: decision, skipped for
+# shared_understanding. Every finding has `placement` main | appendix | drop (drop needs `drop_reason`). Every finding
+# that carries a number has `source_cell_ref` (relative to inputs/), `basis` (a one-line calculation from traced
+# inputs; deck-builder turns it into an estimates[] entry, D-128) or `open_question: true`. At G4 each finding placed main
+# or appendix, except an open question, is named in a slide's `claim_evidence_contract.audit_refs` (D-130).
+# decision_audit:
+#   constraints:                 # binding constraints and known costs; [] when there are none
+#     - item: "<Overtime cap of 40 hours a month>"
+#       kind: constraint         # constraint | cost
+#       effect: "<What it does to the headline number>"
+#       value: 85                # optional number, traced as above
+#       basis: "<120 planned saving - 35 overtime cut>"
+#       placement: main
+#   strongest_alternative:       # the option a sceptic would propose; the mapped skeptic's, when there is one
+#     option: "<Move the 18:00 shift>"
+#     result: "<Saves 70 million a month with no hiring>"
+#     value: 70
+#     source_cell_ref: "<file.csv!R4C2>"
+#     placement: main
+#   flip_point:                  # the input the answer is most sensitive to, and where the answer changes
+#     input: "<Orders per evening hour>"
+#     value: 41                  # omit with open_question: true when the inputs cannot give it
+#     basis: "<Saving falls below the shift move's 70 million under 41 orders an hour>"
+#     placement: appendix
+#   range:                       # the headline as low, base and high; titles claim no more than base
+#     metric: "<Monthly saving, million VND>"
+#     low: 60
+#     base: 85
+#     high: 110
+#     basis: "<Overtime cap applied to the low and high order forecasts>"
+#     placement: main
+#   gates_placement: appendix    # appendix (default) | closing (needs owner_choice: true; every gate then placement: main)
+#   # owner_choice: true
+#   gates:                       # two to five when used
+#     - metric: "<Monthly saving>"
+#       threshold: 60
+#       when: "<After three months>"
+#       response: "<Revert to the current shift plan>"
+#       basis: "<Range low>"
+#       placement: appendix
+
+# PRIN-AI-005 (D-131): only when the brief has `entry: compile`. One entry per decision unit that is shown or left out;
+# every critical unit needs one. At G4 the validator compares each mapped unit's numbers and hedges with its slides.
+# unit_map:
+#   - unit: answer               # id in the brief's decision_units[]
+#     slides: [1, 6]             # slide numbers, appendix included
+#   - unit: "<id>"
+#     omitted: true              # leaving out a critical unit needs a reason and the owner's consent
+#     reason: "<Why the deck does not carry it>"
+#     owner_approved: true
+# corrections:                   # only where the source contradicts its own evidence; shown to the owner at G2, [] or absent when none
+#   - location: "source_report.md!<heading or exact line>"
+#     old: "<1.5 million a year>"   # as the source writes it
+#     new: "<1.2 million a year>"
+#     evidence: "<costs.csv: 4.4 - 3.2 = 1.2>"
+#     affected_slides: [3]       # every slide that carries the corrected value
+# claim_checks:                  # D-145: one entry per critical sentence that compares, when inputs/ holds .csv tables (`deckctl.py trace` lists them)
+#   - unit: ranking
+#     claim: "<the source's words>"
+#     rows: ["costs.csv!R2C2:R4C2"]   # the rows the claim speaks for: cells, ranges or lists
+#     verdict: supported         # supported | weak | contradicted | no_table
+#     owner_decision: "<the owner's words>"   # weak or contradicted: this, or a corrections[] entry
 
 # D-075 / PAT-STR-004: answer first. On by default for standalone or hybrid decks with resistance_assessment:
 # none_identified, off by default for live; the owner can switch it at G2. The slide is the first main-deck slide.

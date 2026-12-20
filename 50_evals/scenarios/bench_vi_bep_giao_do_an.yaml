@@ -82,6 +82,17 @@ datasets:
       - [Voucher bồi thường, 480]
 
 storyline:
+  decision_audit:  # PAT-STR-005 (D-129)
+    constraints:
+      - {item: Tổng giờ công giữ nguyên, kind: constraint, effect: 'Năng lực giờ đỉnh tăng nhờ dời giờ ăn ca, không nhờ tuyển thêm.', placement: main}
+      - {item: Năng lực giờ thấp điểm giảm, kind: cost, effect: 'Lúc 14:00 năng lực giảm từ 40 xuống 24 đơn/15 phút, vẫn trên 22 đơn.', value: 24, source_cell_ref: 'hourly.csv!R6C4', placement: appendix}
+    strongest_alternative: {option: Thuê thêm một ca bếp cho hai khung cao điểm, result: Đầu vào không có chi phí thuê thêm; đã hỏi chủ deck trước G2., open_question: true, placement: appendix}
+    flip_point: {input: Số đơn mỗi 15 phút lúc 18:00, value: 56, source_cell_ref: 'hourly.csv!R10C4', placement: appendix}
+    range: {metric: Chi phí giao trễ mỗi quý (tỷ đồng), low: 1.32, base: 1.8, high: 1.8, basis: 'Cơ sở 1,32 + 0,48; mức thấp chỉ tính hoàn tiền; đầu vào không có mức cao hơn.', placement: main}
+    gates_placement: appendix
+    gates:
+      - {metric: Tỷ lệ giao trễ giờ đỉnh (%), threshold: 10.6, when: Sau hai tuần, response: Quay lại lịch ăn ca cũ và xem lại năng lực bếp., basis: Mức Q3 2025., placement: appendix}
+      - {metric: Số đơn mỗi 15 phút lúc 18:00, threshold: 56, when: Hằng tuần trong mùa cao điểm, response: Thêm một đầu bếp cho ca tối., basis: Điểm lật (năng lực đề xuất lúc 18:00)., placement: appendix}
   tension: Bếp đủ người cả ngày nhưng thiếu người đúng hai lúc đơn dồn về nhiều nhất.
   withheld: 4
   pruned:
@@ -110,6 +121,7 @@ slides:
     layout: one_sided_right_text
     title: Tỷ lệ giao trễ vọt từ 4,1% lên 10,6% chỉ sau hai quý.
     tie: ['vọt từ 4,1% lên 10,6%']
+    tie_link: Tỷ lệ giao trễ
     pass1: Trong hai quý vừa qua tỷ lệ đơn giao trễ của bếp đã tăng mạnh từ 4,1% lên 10,6% dù số đầu bếp không đổi.
     question: Tỷ lệ giao trễ thay đổi thế nào trong năm nay?
     stakeholder: Chị Ngọc Anh (Giám đốc vận hành)
@@ -134,6 +146,7 @@ slides:
     layout: one_sided_right_text
     title: Đơn hàng vượt năng lực bếp đúng giờ ăn ca và giao ca.
     tie: [Đơn hàng vượt năng lực bếp]
+    tie_link: Đơn hàng
     pass1: Khi đặt số đơn theo giờ cạnh năng lực bếp ta thấy đơn hàng vượt năng lực đúng vào giờ ăn ca buổi trưa và giờ giao ca buổi tối.
     question: Vào giờ nào đơn hàng vượt năng lực bếp?
     stakeholder: Anh Phúc (Bếp trưởng)
@@ -167,7 +180,9 @@ slides:
   - arc: climax
     layout: two_sided_paired_views
     title: Giao trễ dồn vào hai khung cao điểm và tốn 1,8 tỷ đồng mỗi quý.
-    tie: [hai khung cao điểm, 'tốn 1,8 tỷ đồng mỗi quý']
+    audit_refs: [range]  # D-130
+    tie: [hai khung cao điểm, {text: 'tốn 1,8 tỷ đồng mỗi quý', link: Hoàn tiền đơn trễ}]
+    tie_link: 'Đỉnh trưa (11:30–13:00)'
     pass1: Phần lớn đơn trễ rơi vào hai khung cao điểm và trong quý 3 bếp đã phải chi gần 1,8 tỷ đồng cho hoàn tiền và voucher.
     question: Giao trễ tập trung ở đâu và tốn bao nhiêu?
     stakeholder: Chị Hạnh (Kế toán trưởng)
@@ -196,7 +211,7 @@ slides:
       - id: panel_cost
         role: paired_right
         family: stacked_bar_chart
-        headline: {text: 'Hoàn tiền chiếm phần lớn trong 1,8 tỷ đồng', tie: [Hoàn tiền]}
+        headline: {text: 'Hoàn tiền chiếm phần lớn trong 1,8 tỷ đồng', tie: [Hoàn tiền], tie_link: Hoàn tiền đơn trễ}
         title: Chi phí giao trễ quý 3 (tỷ đồng)
         categories: [Quý 3]
         y: [0, 2]
@@ -209,6 +224,7 @@ slides:
   - arc: falling_action
     layout: one_sided_right_text
     title: Lệch giờ ăn ca giúp bếp theo kịp cả hai đỉnh đơn.
+    audit_refs: ['constraints[0]']
     tie: [{text: theo kịp cả hai đỉnh đơn, color: alt}]
     tie_link: Năng lực đề xuất
     pass1: Nếu dời giờ ăn ca và giao ca sang lúc vắng đơn thì năng lực bếp theo kịp cả hai đỉnh mà không phải tuyển thêm người.
@@ -237,6 +253,7 @@ slides:
     layout: statement_or_transition
     title: Phê duyệt lịch ăn ca lệch giờ để giữ đơn đúng hạn mùa cao điểm.
     tie: [Phê duyệt lịch ăn ca lệch giờ]
+    tie_link: Lịch ăn ca lệch giờ
     pass1: Chúng tôi đề nghị phê duyệt ngay lịch ăn ca lệch giờ và dời giờ giao ca để bếp giữ được đơn đúng hạn trong mùa cao điểm.
     question: Quyết định nào cần chốt hôm nay?
     stakeholder: Chị Ngọc Anh (Giám đốc vận hành)
@@ -250,3 +267,24 @@ slides:
       - {title: 'Bước 3: Theo dõi hằng tuần', description: Báo cáo tỷ lệ giao trễ theo khung giờ mỗi tuần trong quý 4.}
     footnote: 'Nguồn: Kế hoạch ca bếp quý 4 của Lá Chanh.'
     claim: {construct: phê duyệt lịch ăn ca lệch giờ, metric: Đề xuất quyết định (không có biểu đồ)}
+
+  - arc: appendix
+    layout: data_table
+    title: Hai chỉ số cho biết khi nào phải chỉnh lại lịch ca.
+    audit_refs: ['constraints[1]', flip_point, 'gates[0]', 'gates[1]']
+    tie: [Hai chỉ số]
+    tie_link: chỉ số theo dõi
+    pass1: Có thể duyệt lịch mới ngay và vẫn quay lại được, vì tỷ lệ giao trễ và số đơn giờ đỉnh tối được theo dõi từ tuần đầu.
+    question: Khi nào cần chỉnh lại lịch ca?
+    stakeholder: Chị Ngọc Anh (Giám đốc vận hành)
+    audience_need: Giám đốc vận hành cần biết khi nào quay lại lịch cũ trước khi phê duyệt.
+    annotations:
+      - {text: 'Lúc 14:00 năng lực còn 24 đơn/15 phút, vẫn đủ cho 22 đơn nhận vào.'}
+    footnote: 'Nguồn: Số đơn và mô phỏng lịch ca đề xuất của Lá Chanh, quý 3 năm 2025.'
+    g3: {selected: 'Bảng hai chỉ số với ngưỡng, thời điểm và cách xử lý', shows: 'Theo dõi gì, khi nào và làm gì tiếp.', obscures: Khả năng vượt từng ngưỡng., rejected: [Danh sách gạch đầu dòng]}
+    claim: {construct: ngưỡng chỉnh lại lịch ca, metric: 'Ngưỡng, thời điểm và cách xử lý của từng chỉ số'}
+    gate_table:
+      title: Theo dõi lịch ca mới
+      checks:
+        - {check: Tỷ lệ giao trễ giờ đỉnh, act_if: 'Vẫn trên 10,6%'}
+        - {check: Số đơn mỗi 15 phút lúc 18:00, act_if: Vượt 56 đơn}

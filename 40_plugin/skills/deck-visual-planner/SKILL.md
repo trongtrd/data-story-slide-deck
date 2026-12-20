@@ -10,7 +10,7 @@ description: Stage 3 of Data Story Slide Deck (Checkpoint Gate G3). From an appr
 - **Gate:** G3, lightweight table approval.
 - **Requires:** `artifacts/storyline.md` with `checkpoint_g2_status: approved` and all `G2.1`–`G2.6` checks passing.
 - **Reads:** the brief, Sections 1–4 of the storyline, `inputs/*`.
-- **Writes:** Section 5 (`Checkpoint G3 — Visual & Layout Trade-Off Plan`) of `artifacts/storyline.md`, per `${CLAUDE_PLUGIN_ROOT}/contracts/storyline.schema.md`. **No `slide_spec.yaml`:** `deck-builder` writes it after G3; the validator checks any spec on disk against the full G4 schema, so a partial skeleton fails (`D-040`).
+- **Writes:** Section 5 (`Checkpoint G3 — Visual & Layout Trade-Off Plan`) of `artifacts/storyline.md`, per `${CLAUDE_PLUGIN_ROOT}/contracts/storyline.schema.md`, and `artifacts/g3_draft.yaml` (Step 4). **No `slide_spec.yaml`:** `deck-builder` writes it after G3; the validator checks any spec on disk against the full G4 schema, so a partial skeleton fails (`D-040`).
 
 ## Chart rules
 
@@ -21,8 +21,11 @@ description: Stage 3 of Data Story Slide Deck (Checkpoint Gate G3). From an appr
 - **Honest baselines (`PRIN-VIS-004`):** bar value axes include zero. When the point is a small gap between large values, use a `dot_plot`, `line_chart` or a chart of the difference, and record the trade-off.
 - **Colour job per panel (`PRIN-VIS-005`):** record `colour_scale` per panel: `emphasis` (default: grey plus one accent); `categorical` (≤ 2 hue families for equally important categories, labelled directly); `sequential` (one hue, in order); `diverging` (two hues around a `colour_midpoint` with a stated meaning). Colour never carries a variable the chart does not otherwise show.
 - **Deck colour map (`PAT-DSN-004`):** list each recurring entity and its colour family. An entity keeps its colour on every slide; when focus moves, the old entity turns grey or a tint of its own hue, and a new focal entity gets its own colour instead of taking the accent.
+- **Conclusion device (`PAT-DSN-009`, `D-125`):** pick per slide from its message how the conclusion is delivered: a note on the chart when one place carries the point (`PAT-VIS-012`), a callout when the slide leads to an action, the title alone when it suffices; show the device sequence with the slide plan. Slides meant to be compared share a `layout_spec.parallel_set` id and keep one form and one device; otherwise no device runs three content slides in a row or covers most of a deck of six or more, and no layout covers most of a deck of fifteen or more. Never change a chart form for variety (`CONF-007`).
+- **Numbered marks (`PAT-VIS-017`, `D-127`):** when the side text explains two or three distinct parts of one chart and a short note on the chart cannot hold each point, number the parts instead: name each part in the slide plan (one category, or a run of adjacent categories for an outline). Only on a single-series bar or column chart with no negative value and no threshold line; elsewhere use `PAT-VIS-012` notes. The marks and the focal tier point at the same bars (`PRIN-DSN-008`).
 - **Long labels (`PAT-DSN-005`):** category names over about 12 characters, or many of them on a non-time axis → `horizontal_bar_chart` (stacks: `orientation: horizontal`).
 - **Layout (`PRIN-DSN-001`, `PAT-DSN-001`):** the upper-left zone holds the takeaway and chart titles (`upper_left_z_anchor: true`). One-sided (`one_sided_left_text`, `one_sided_right_text`) for one view; two-sided (`two_sided_comparison`, `two_sided_paired_views`, `1_plus_4_grid`) for side-by-side. For two-sided options, write each column's one-line finding next to its chart: it becomes `panel_headline` (`D-075`). Name the event the title rests on and where it sits (a category, a series or a span) so the builder anchors a note there (`PAT-VIS-012`). A standalone or hybrid decision slide that rests on two or three criteria is `evidence_columns` (`D-075`): one column per criterion with a heading of ≤ 3 words in sentence case (`PRIN-DSN-008`), a one-sentence finding and a small chart, then one recommendation line naming the decision under the columns (bar, column, line or dot plot; ≤ 6 categories, ≤ 2 series; the same entity in the same colour in every column); in `live` plan one reveal step per column.
+- **Finished analysis (`entry: compile`, `PRIN-AI-005`, `D-134`):** the source already chose its exhibits. For a decision unit with `source_figure`, the first option is that figure in the same form, rebuilt natively from the numbers behind it. Choose another form only when the source's form breaks a card (log-odds where marginal effects exist) and say so in the table. When those numbers are not in `inputs/`, ask for them; never place a picture of the chart (`ANTI-VIS-002`) or read values off it. Such a unit becomes text or big numbers only if the owner agrees at G3; the builder records the reason in `claim_evidence_contract.source_figure_dropped`. Two slides that show one contrast from different models say so in plain words in both `reading_note`s.
 - **Delivery mode (`PRIN-PRS-001`, `PAT-PRS-001`):** `live` decks plan `reveal_steps[]` for multi-series or multi-panel slides (beat 1 grey context, beat 2 focal series and callout); `standalone` decks plan self-sufficient on-chart annotations.
 
 ## Step 1: Candidates per slide
@@ -43,7 +46,7 @@ For each slide in the approved storyboard pick 2–3 options:
 | Two linked questions on one slide | paired workhorse charts | dual-axis combo (reject) | `two_sided_paired_views` (`EX-003`) |
 | Look-up of exact values in mixed units (`PAT-VIS-006`) | `data_table`; live main deck: ≤ 6 rows, one focal row | a chart of the one measure that matters | `data_table` (long ones in the appendix); add `heatmap` when the pattern across cells matters (`D-068`) |
 | Scope, framework or final ask | step cards | single summary metric | `statement_or_transition` or `two_sided_comparison` |
-| One to three numbers carry the point (`SRC-SWD-012`) | big-number tiles (`step_style: big_number`), the number the title points to `focal` | a chart of the same numbers | `statement_or_transition`; one deck-wide spotlight allowed |
+| One to three numbers carry the point (`SRC-SWD-012`) | big-number tiles (`step_style: big_number`), the number the title points to `focal`; a tile never repeats a number the title states (`D-059`, `D-064`): plan the title's claim in words and the number in the tile, or a chart, before G3 | a chart of the same numbers | `statement_or_transition`; one deck-wide spotlight allowed |
 | The point is a structure, not a number: steps, branches, owners, dates, trade-off (`PRIN-VIS-008`, `PAT-VIS-009`) | `diagram` with a `diagram_spec` (`D-069`): ordered steps → `process_flow` (3–6 steps, one focal step); events or plans in time → `timeline` (`milestones` when dates are the message, `bars` when duration or overlap is; ≤ 8 items, spacing follows the dates); two factors → `matrix_2x2` (`positioning` for ≤ 10 items, `scenario` for four named outcomes, one focal; items never on an axis); branches → `decision_flow` (`D-071`: ≤ 9 nodes, main path ≤ 5 left to right, each decision exit answered); owners and hand-offs → `swimlane` (≤ 4 lanes × 6 steps, the riskiest hand-off focal); hierarchy or decomposition → `tree` (`right` for issue and driver trees, `down` for org charts; ≤ 3 levels, ≤ 5 children, ≤ 12 nodes; the root or one leaf focal); name the relationship; funnel, cycle and fishbone follow with F7c, until then step cards or a table; never evenly spaced dates or equal-width funnel layers (`ANTI-VIS-004`); connectors glued, right-angle (`PAT-DSN-006`) | a bullet list | `statement_or_transition` |
 | Answer first for a pre-read (`opening_summary.enabled`, `PAT-STR-004`, `D-075`) | numbered rows: bold lead, one sentence, cited slides | a bullet list titled "Executive summary" (reject) | `executive_summary` |
 | Decision resting on 2-3 criteria in a standalone or hybrid deck (`D-075`) | one small bar, column, line or dot-plot chart per criterion, same options in the same order | a stacked total with a card per criterion (reject) | `evidence_columns` |
@@ -67,13 +70,34 @@ Before G3, compare Sections 1–4 with the G2-approved version: narrative or tit
 
 ## Step 3: Write Section 5
 
-Each row records everything `deck-builder` needs: layout, chart family, colour scale, colour map entry, focal marks and reveal beats. Writing Section 5 leaves the G2 stamp valid; it covers Sections 1–4 only (`D-040`).
+Each row records everything `deck-builder` needs: layout, chart family, colour scale, colour map entry, focal marks and reveal beats. In the "Selected Option & Layout" cell write the schema names in backticks (`dot_whisker_chart`, `one_sided_right_text`) and the number of plotted values or numeric cells the owner will see (`values: 40`; a table of 4 rows with one number column is `values: 4`) and of text cards or strips (`cards: 2`): the validator holds the build to them (`D-138`). Copy the approved G2 title unchanged. Writing Section 5 leaves the G2 stamp valid; it covers Sections 1–4 only (`D-040`).
+
+## Step 4: Draw the draft (`D-144`)
+
+The owner approves pictures that fit, not descriptions. Write the selected chart or table of every planned slide to `artifacts/g3_draft.yaml`, with real data:
+
+```yaml
+slides:
+- slide_number: 5
+  layout_spec: {layout_type: two_sided_paired_views}
+  visual_spec: {panels: [...]}   # or table_spec; fields of slide_spec.schema.yaml, `source_cell_ref` included
+  word_jobs: {}                  # planned cards, callout, chart and axis titles: they take room from the exhibit
+```
+
+`arc_stage: appendix` marks an appendix slide. Then run:
+
+```bash
+python "${CLAUDE_PLUGIN_ROOT}/scripts/deckctl.py" draft --workspace <user-deck-workspace>
+```
+
+It checks label room, overlapping value labels, axis range, headline length, table size, sources, significant estimates left out (`D-142`) and the match with Section 5, and draws `renders/g3_draft/slide_NN.png`. Fix every error in the plan and the draft, and look at each image yourself, before the owner sees anything.
 
 ## Self-audit before the table
 
 - [ ] Every chart is a workhorse (or `dot_whisker_chart` for model output) with `native_editable_chart`.
 - [ ] **Model estimates (`PRIN-VIS-006`, `D-040`, `D-043`):** coefficients, AMEs or predicted probabilities record `metric_kind: model_estimate` and `reference_group`; use the audience's scale (percentage points or probabilities over log-odds — look in `inputs/` for marginal-effect, predicted-probability or profile outputs first, and record `estimate_scale_reason` if log-odds stay); one unit per panel (category contrasts and per-SD terms in separate panels); 95% intervals (`dot_whisker_chart`, or error bars on bars) unless the audience does not need them (`uncertainty_omitted_reason`). Non-significant estimates take the focal tier only on the one slide whose estimate answers the brief's `primary_research_question` (`D-119`): set `claim_evidence_contract.answers_primary_question: true`, draw its 95% interval, and plan a title that says what the interval allows ("may reduce", "no clear change"); every other non-significant estimate stays in the context tier. No comparison between estimates from different models or reference groups unless a test of the difference exists.
-- [ ] No overloaded combo or multi-dimension stacked chart; such slides are unpacked.
+- [ ] **Decision audit (`PAT-STR-005`, `D-130`):** every `decision_audit` finding placed `main` or `appendix` has a slide in that part of the deck; gates in the appendix share one `data_table` (metric, when to act, date, response), with the flip point on the same slide when it has no other home.
+- [ ] **The deck's own estimates (`PAT-VIS-016`, `D-128`):** each slide that shows an estimate carries a basis line naming every driver's value; an estimate built from three or more drivers gets a driver table in the appendix (one row per driver: low, high, result at each, ordered by swing, the largest the one focal row). A sum or bridge reads better as a waterfall (`PAT-VIS-011`).
 - [ ] Every data slide has 2–3 options with Shows/Obscures and the reason the recommended one wins.
 - [ ] **Focal tier on the proof (`G4.8`, `D-035`):** name the bars or lines that prove the title; only those are focal, and the title's coloured phrase ties to them.
 - [ ] **Notes by importance (`PRIN-TTL-003`, `D-035`):** an essential caveat is a `reading_note` (one quiet line above the source) or speaker-notes detail, never a card or annotation (`D-058`); side cards explain why the chart matters, an implication or an action, or stay empty (`D-059`).
@@ -81,7 +105,7 @@ Each row records everything `deck-builder` needs: layout, chart family, colour s
 
 ## Gate G3 sign-off
 
-Present the compact G3 table with the recommended option pre-selected per slide, plus the orchestrator's "claims to check" digest, and ask the user to confirm or swap options. **Only after the user's explicit confirmation**, set `checkpoint_g3_status: approved` and stamp (`D-021`) — never on their behalf:
+Present the compact G3 table with the recommended option pre-selected per slide, the draft image of each chart and table slide with any warning left, plus the orchestrator's "claims to check" digest, and ask the user to confirm or swap options (a swap is drawn and shown again). `stamp` refuses G3 while an exhibit is undrawn or does not fit. **Only after the user's explicit confirmation**, set `checkpoint_g3_status: approved` and stamp (`D-021`) — never on their behalf:
 
 ```bash
 python "${CLAUDE_PLUGIN_ROOT}/scripts/deckctl.py" stamp --artifact <user-deck-workspace>/artifacts/storyline.md --gate G3 --approved-by "<user name or role>"

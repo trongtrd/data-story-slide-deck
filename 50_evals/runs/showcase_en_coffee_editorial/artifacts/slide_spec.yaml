@@ -788,6 +788,9 @@ slides:
     plotted_metric_on_chart: Modeled FY2026 sales recovery ($M) and effort rating by initiative
     strict_claim_match_verified: true
     numeric_source_traceability_verified: true
+    audit_refs:
+    - strongest_alternative
+    - range
     rendered_png_qa:
       rendered_image_path: renders/slide_04.png
       zero_text_overlap_or_clipping: true
@@ -1371,6 +1374,8 @@ appendix_slides:
     plotted_metric_on_chart: Steps of the recruiting plan for the 22 barista roles
     strict_claim_match_verified: true
     numeric_source_traceability_verified: true
+    audit_refs:
+    - constraints[0]
     rendered_png_qa:
       rendered_image_path: renders/slide_08.png
       zero_text_overlap_or_clipping: true
@@ -2952,6 +2957,89 @@ appendix_slides:
       rendered_image_path: renders/slide_17.png
       zero_text_overlap_or_clipping: true
       compound_word_linebreak_safe: true
+- slide_id: slide_18
+  slide_number: 18
+  arc_stage: appendix
+  analytical_question: What would make us hold part of the plan?
+  target_stakeholder: Kenji Watanabe (CFO)
+  layout_spec:
+    layout_type: data_table
+    upper_left_z_anchor: true
+    grid_alignment_verified: true
+  word_jobs:
+    takeaway_title:
+      text: Two checks tell us when to hold hiring or the menu.
+      token_count: 11
+      sentence_case_verified: true
+      active_verb_verified: true
+      color_tie_spans:
+      - substring: Two checks
+        color_hex: '#D95F02'
+        linked_series_or_category: decision checks
+    no_triple_headline_repetition_verified: true
+    direct_labels_mode: none_statement_slide
+    annotations:
+    - text: Below 6 filled roles, longer evening hours would recover more than hiring.
+      target_panel_id: none
+      anchor_data_point: '-'
+      color_tie_spans: []
+    source_footnote: 'Source: Copperleaf FY2026 sales recovery model, HR system and point-of-sale data.'
+  audience_need: The CFO needs to see when the spending can still be held before approving the hires.
+  table_spec:
+    g3_tradeoff_record:
+      selected_option_summary: Table of the two checks with threshold, date and response
+      shows: What is checked, when and what happens next.
+      obscures: How likely each threshold is to be crossed.
+      rejected_alternatives:
+      - Bulleted list
+    table_title: Checks on the FY2026 plan
+    columns:
+    - col_id: check
+      header: Check
+      kind: text
+    - col_id: act_if
+      header: Act if
+      kind: text
+    - col_id: when
+      header: When
+      kind: text
+    - col_id: response
+      header: Response
+      kind: text
+    rows:
+    - row_id: r_gate_1
+      cells:
+        check:
+          text: Barista roles filled
+        act_if:
+          text: Fewer than 11 of 22
+        when:
+          text: End of the first hiring wave
+        response:
+          text: Hold the second wave and review the hiring plan
+    - row_id: r_gate_2
+      cells:
+        check:
+          text: Seasonal drink sales vs. FY2024
+        act_if:
+          text: Below 0%
+        when:
+          text: Eight weeks after the refresh
+        response:
+          text: Withdraw the two new drinks
+  claim_evidence_contract:
+    claimed_construct_in_title: checks that hold the hiring or the menu refresh
+    plotted_metric_on_chart: Threshold, date and response per check
+    strict_claim_match_verified: true
+    numeric_source_traceability_verified: true
+    rendered_png_qa:
+      rendered_image_path: renders/slide_18.png
+      zero_text_overlap_or_clipping: true
+      compound_word_linebreak_safe: true
+    audit_refs:
+    - flip_point
+    - gates[0]
+    - gates[1]
 g4_review_audit:
   status: agent_review_complete
   human_g4:
@@ -2984,4 +3072,4 @@ g4_review_audit:
     supporting_slide_numbers:
     - 3
   finish:
-    content_digest: c3ad6202a87a94bd7ef04e16030e2929a7c1f1e51abef263497b801950501201
+    content_digest: 3f7af796479faf6e5e07edb8d5e00b0ae79bdb4a7c0151ca41065140a4cd4939

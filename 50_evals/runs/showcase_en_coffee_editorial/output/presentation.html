@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="slide-spec-sha256" content="2d079c6f26128ea67d928d974a2bbeef0fe843dc5a7ebde5550a3befe865ea28" />
+  <meta name="slide-spec-sha256" content="fe91ef2bbc86fb79738303847d9174c0783a9fc104542b3788cacb619c21a139" />
   <title>showcase_en_coffee_editorial</title>
   <script>
       // D-048 X1: page errors are kept for the `#qa` report (html_qa.py)
@@ -269,6 +269,25 @@
     }
     .ann-card {
       background: var(--panel-bg);  /* fill only, no outline (ANTI-DSN-002) */
+    }
+    .ann-card.numbered {  /* PAT-VIS-017: the item's number, as on the chart */
+      display: flex;
+      gap: 8px;
+      align-items: flex-start;
+    }
+    .mark-badge {
+      flex: 0 0 auto;
+      width: calc(var(--pt) * 18.375);
+      height: calc(var(--pt) * 18.375);
+      margin-top: 0.1em;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #FFFFFF;
+      font-weight: 700;
+      font-size: calc(var(--pt) * 10.5);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
     .ann-anchor {
       font-weight: 700;
@@ -838,6 +857,19 @@
               <footer class="slide-footer">
                 <span class="source-footnote">Source: Copperleaf applicant withdrawal survey, FY2025 (40 barista applicants who withdrew).</span>
                 <span class="slide-counter">Appendix 13</span>
+              </footer>
+            </section>
+            
+            <section class="slide " id="slide_18" data-slide-index="17" data-counter="Appendix 14" data-reveal='{&quot;enabled&quot;: false, &quot;reveal_steps&quot;: []}'>
+              <header class="slide-header">
+                <h1 class="takeaway-title"><span class="color-tie" style="color:#D95F02;font-weight:inherit;">Two checks</span> tell us when to hold hiring or the menu.</h1>
+                <div class="descriptive-chart-title"></div>
+              </header>
+              <div class="slide-body layout-data_table"><div class="table-zone"><table class="data-table" style="--table-focal: #BB5202"><caption>Checks on the FY2026 plan</caption><thead><tr><th scope="col">Check</th><th scope="col">Act if</th><th scope="col">When</th><th scope="col">Response</th></tr></thead><tbody><tr><th scope="row">Barista roles filled</th><td>Fewer than 11 of 22</td><td>End of the first hiring wave</td><td>Hold the second wave and review the hiring plan</td></tr><tr><th scope="row">Seasonal drink sales vs. FY2024</th><td>Below 0%</td><td>Eight weeks after the refresh</td><td>Withdraw the two new drinks</td></tr></tbody></table></div><div class="side-zone"><div class="ann-card"><div class="ann-body">Below 6 filled roles, longer evening hours would recover more than hiring.</div></div></div></div>
+              
+              <footer class="slide-footer">
+                <span class="source-footnote">Source: Copperleaf FY2026 sales recovery model, HR system and point-of-sale data.</span>
+                <span class="slide-counter">Appendix 14</span>
               </footer>
             </section>
             

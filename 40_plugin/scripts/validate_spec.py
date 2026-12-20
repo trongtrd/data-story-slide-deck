@@ -29,6 +29,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import ast
 import bisect
 import csv
 import hashlib
@@ -47,7 +48,7 @@ except ImportError:  # reported as an error, never silently skipped
     Draft202012Validator = None
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from chart_marks import note_targets  # noqa: E402
+from chart_marks import MAX_MARKS_PER_PANEL, find_category, mark_support_issue, mark_targets, marker_number, note_targets  # noqa: E402
 from color_contrast import contrast_ratio, hsv, is_neutral, oklab_lightness, worst_case_delta_e  # noqa: E402
 from spec_digest import canonical_json  # noqa: E402
 
@@ -145,6 +146,14 @@ JARGON_PATTERNS: List[Tuple[re.Pattern, str]] = [
     (re.compile(r"\b(?:Greyscale Baseline|Color Tie|context_greyscale|focal_primary\w*|focal_secondary\w*)\b"), "design-system jargon"),
 ]
 
+# D-145: words of the making of the deck, which an audience cannot use. A source line may still name its table file.
+PIPELINE_WORDS_RE = re.compile(
+    r"\b(?:logged|recorded) corrections?\b|\bcorrections? (?:log|list|register)\b|\bdecision units?\b|\bevidence ledger\b|\bunit map\b|\bslide spec\b"
+    r"|\breading note\b|\bunlabell?ed (?:poster|source|figure|chart)\b|\binputs/[\w./-]+",
+    re.IGNORECASE,
+)
+FILE_WORDS_RE = re.compile(r"\bCSVs?\b|\b[\w-]+(?:/[\w.-]+)*\.(?:csv|xlsx|md|yaml|json|qmd|dta)\b", re.IGNORECASE)
+
 VI_DECIMAL_POINT_RE = re.compile(r"(?<![\d.,])\d+\.\d{1,2}(?![\d.,])")
 
 # D-035 / PRIN-TTL-003: a reading note is one short line in footnote styling.
@@ -211,7 +220,7 @@ NON_CAUSAL_DESIGNS = ("observational_cross_section", "observational_panel", "des
 CAUSAL_WORDING = {
     "en": re.compile(
         r"\b(?:caus(?:e|es|ed|ing)|driv(?:e|es|en|ing)|drove|leads? to|led to|results? in|resulted in|trigger(?:s|ed|ing)?|"
-        r"compound(?:s|ed|ing)?|elevat(?:e|es|ed|ing)|boost(?:s|ed|ing)?|motivat(?:e|es|ed|ing)|due to|because of|impacts? on)\b",
+        r"compound(?:s|ed|ing)?|elevat(?:e|es|ed|ing)|boost(?:s|ed|ing)?|motivat(?:e|es|ed|ing)|produc(?:e|es|ed)|creat(?:e|es|ed)|due to|because of|impacts? on)\b",
         re.IGNORECASE,
     ),
     "vi": re.compile(r"(?:gây ra|dẫn đến|dẫn tới|làm tăng|làm giảm|khiến cho|là nguyên nhân|tác động của|tác động đến|thúc đẩy)", re.IGNORECASE),
@@ -260,11 +269,26 @@ INTERVAL_BEFORE_RE = re.compile(r"(?:\bCI|confidence(?: level)?(?: of)?|credible
 TOTAL_BEFORE_RE = re.compile(r"(?:sums? to|adds? up to|add to|totals?(?: of)?|cộng thành|cộng lại(?: thành)?|tổng(?: cộng)?(?: là| bằng)?)\s*$", re.IGNORECASE)
 
 
+# Run 4: "associations, not causes" denies a cause; a negation just before the causal word (at most two words between)
+NEGATED_BEFORE = {
+    "en": re.compile(r"(?:\b(?:not|never|no|nor|neither|rather than|instead of|cannot|without)|n't)\s+(?:[\w-]+\s+){0,2}$", re.IGNORECASE),
+    "vi": re.compile(r"(?<!\w)(?:không|chưa|chẳng|chứ không|thay vì)\s+(?:\w+\s+){0,2}$", re.IGNORECASE),
+}
+
+# "not only X drives Y" still claims that X drives Y
+NOT_ONLY_RE = re.compile(r"\bnot (?:only|just|merely|simply)\b|(?<!\w)không (?:chỉ|những)(?!\w)", re.IGNORECASE)
+
+
 def causal_wording(text: str, deck_lang: str) -> Optional[str]:
-    """First causal verb or phrase in `text` for the deck language, or None."""
+    """First causal verb or phrase in `text` for the deck language that is not negated, or None."""
     pattern = CAUSAL_WORDING.get(deck_lang, CAUSAL_WORDING["en"])
-    hit = pattern.search(text or "")
-    return hit.group(0) if hit else None
+    negated = NEGATED_BEFORE.get(deck_lang, NEGATED_BEFORE["en"])
+    text = text or ""
+    for hit in pattern.finditer(text):
+        clause = re.split(r"[.;:!?,]", text[: hit.start()])[-1]
+        if not negated.search(clause) or NOT_ONLY_RE.search(clause):
+            return hit.group(0)
+    return None
 
 
 ASSESSOR_RE = re.compile(r"assess|lecturer|examiner|marker|grader|reviewer|supervisor|referee|giảng viên|hội đồng|giám khảo|phản biện", re.I)
@@ -469,6 +493,10 @@ def stamp_approval(path: Path, gate: str, approved_by: str) -> str:
     if parts is None:
         raise ValueError(f"{path} has no YAML frontmatter.")
     fm = yaml.safe_load(parts[1]) or {}
+    # Run 5: a stamp records an approval, so the artifact must already say it is approved
+    field = {"G1": "status", "G2": "checkpoint_g2_status", "G3": "checkpoint_g3_status"}.get(gate)
+    if field and fm.get(field) != "approved":
+        raise ValueError(f"{path}: set `{field}: approved` after the user's approval, then stamp {gate} (found '{fm.get(field)}').")
     approvals = dict(fm.get("approvals") or {})
 
     kept: List[str] = []
@@ -727,12 +755,28 @@ def validate_context_brief(path: Path) -> Dict[str, Any]:
         if g1_audit.get(key) != "pass":
             errs.append(f"G1 Gate Audit: `{key}` must be 'pass' (found '{g1_audit.get(key)}').")
 
+    # D-131 / PRIN-AI-005: a finished analysis brings its inventory of decision units
+    if "entry" in fm or fm.get("decision_units"):
+        count_check(res, "decision_units")
+        workspace = path.resolve().parent.parent if path.resolve().parent.name == "artifacts" else None
+        res["warnings"].extend(decision_unit_issues(fm, workspace))
+        # D-145: the owner confirms a full list of what the source says, not a summary of it
+        from source_trace import big_idea_warnings, figure_number_warnings, open_statements
+
+        count_check(res, "source_list")
+        res["warnings"].extend(open_statements(fm, workspace) + figure_number_warnings(fm) + big_idea_warnings(fm, workspace))
+
     if fm.get("status") == "approved":
         count_check(res, "approval_stamp")
         errs.extend(check_approval(fm, body, "G1", must_match=True))
 
     res["self_attested"].extend(collect_self_attested(fm))
     return finish(res)
+
+
+def storyline_titles(body: str) -> List[str]:
+    """The numbered titles of Section 3, in slide order."""
+    return re.findall(r"^\d+\.\s+\*\*\[[^\]]+\]\*\*\s+([^\n*(]+)", body, flags=re.MULTILINE)
 
 
 def validate_storyline(path: Path) -> Dict[str, Any]:
@@ -796,7 +840,7 @@ def validate_storyline(path: Path) -> Dict[str, Any]:
         if g2_audit.get(key) != "pass":
             errs.append(f"G2 Gate Audit: `{key}` must be 'pass' (found '{g2_audit.get(key)}').")
 
-    hl_matches = re.findall(r"^\d+\.\s+\*\*\[[^\]]+\]\*\*\s+([^\n*(]+)", body, flags=re.MULTILINE)
+    hl_matches = storyline_titles(body)
     if not hl_matches:
         res["warnings"].append("G2.4: Could not parse numbered `[Arc Stage]` titles in Section 3 Standalone Horizontal Logic Readout.")
     else:
@@ -808,6 +852,8 @@ def validate_storyline(path: Path) -> Dict[str, Any]:
                 res["warnings"].append(
                     f"Storyline Slide {idx} [D-062 / ANTI-TTL-003]: formula drama '{drama.group(0)}'; state the finding plainly: '{raw_title.strip()}'."
                 )
+        count_check(res, "storyline_title_shape_variety")
+        res["warnings"].extend(title_shape_warnings([(f"Storyline Slide {i}", t) for i, t in enumerate(hl_matches, start=1)], deck_lang, "G2.4"))
 
     # D-075: opening summary decision and sections
     opening = fm.get("opening_summary")
@@ -856,6 +902,29 @@ def validate_storyline(path: Path) -> Dict[str, Any]:
                 f"G2.1 [D-046]: the audience assesses the method, but the slides and appendix plan carry no {', '.join(missing)} content; "
                 "add it to the main deck or the appendix, or record `methods_omitted_reason`."
             )
+
+    # D-129 / PAT-STR-005: a decision deck tests its recommendation before G2 locks
+    audit = fm.get("decision_audit")
+    if objective == "decision":
+        count_check(res, "decision_audit")
+        if audit is None:
+            res["warnings"].append(
+                "G2 [PAT-STR-005]: `objective: decision` and no `decision_audit`; test the recommendation (constraints and costs, "
+                "strongest alternative, flip point, range, gates) and place each finding before G2."
+            )
+        else:
+            inputs_dir = workspace / "inputs" if workspace is not None and (workspace / "inputs").is_dir() else None
+            res["warnings"].extend(decision_audit_issues(audit, [t.strip() for t in hl_matches or []], deck_lang, inputs_dir))
+
+    # D-131 / PRIN-AI-005: a finished analysis keeps its critical units, and every correction is on record
+    if brief.get("entry") == "compile":
+        count_check(res, "compile_unit_map")
+        titles = [t.strip() for t in hl_matches or []]
+        res["warnings"].extend(compile_storyline_issues(fm, brief, titles, workspace))
+        from source_trace import claim_check_issues, title_warnings
+
+        count_check(res, "claim_checks")
+        res["warnings"].extend([w for group in claim_check_issues(fm, brief, workspace) for w in group] + title_warnings(fm, brief, titles, workspace))
 
     g2_ok = fm.get("checkpoint_g2_status") == "approved"
     g3_ok = fm.get("checkpoint_g3_status") == "approved"
@@ -1035,6 +1104,39 @@ def significance_marks(resolver: "SourceResolver", ref: str) -> Optional[Tuple[b
     return (bool(STARS_RE.search(raw)), value) if value is not None else None
 
 
+def row_significance(resolver: Optional["SourceResolver"], ref: str) -> Optional[Tuple[str, float, str]]:
+    """D-141: (verdict, cell value, basis) of a cited estimate from its row's p-value or interval, for tables without stars.
+
+    `significant` (p < 0.05), `weak` (0.05 <= p < 0.10), `not_significant` (p >= 0.10, or an interval that includes zero) or
+    `unclear`: an interval that excludes zero proves a contrast, but not a level such as a share, nor a ratio. None when the
+    row holds neither, or the cited cell is itself the p-value or a bound."""
+    cell = single_cell(resolver, ref) if resolver is not None else None
+    if cell is None:
+        return None
+    fname, r, c = cell
+    value = source_cell_value(resolver, ref)
+    rows = resolver._rows(fname)
+    if value is None or r < 2:
+        return None
+    header, row = rows[0], rows[r - 1]
+    bounds = interval_columns(header)
+    p_col = p_value_column(header)
+    if c - 1 in (p_col, *(bounds or ())):
+        return None
+    if p_col is not None and p_col < len(row):
+        raw = row[p_col].strip()
+        p = parse_number(raw.lstrip("<≤ "))
+        if p is not None and 0 <= p <= 1 and not (raw[:1] in ("<", "≤") and p > 0.05):
+            below = raw[:1] in ("<", "≤")
+            verdict = "significant" if below or p < 0.05 else "weak" if p < 0.10 else "not_significant"
+            return verdict, value, f"p {'<' if below else '='} {p:g}"
+    if bounds and max(bounds) < len(row) and "99" not in header[bounds[0]]:  # a 99% interval can include zero at p < 0.05
+        lo, hi = (parse_number(row[i]) for i in bounds)
+        if lo is not None and hi is not None and lo <= value <= hi:
+            return ("not_significant" if lo <= 0 <= hi else "unclear"), value, f"interval [{lo:g}, {hi:g}]"
+    return None
+
+
 def evidence_ledger_issues(ledger: List[Any], inputs_dir: Optional[Path]) -> Tuple[List[str], List[str]]:
     """D-040 / P6: every key result, null results included, with direction and significance checked against the source."""
     errs: List[str] = []
@@ -1057,20 +1159,703 @@ def evidence_ledger_issues(ledger: List[Any], inputs_dir: Optional[Path]) -> Tup
             warns.append(f"{where} [D-049]: `support` must be one of {LEDGER_SUPPORT}.")
         if significance == "not_significant" and not entry.get("reported_on"):
             errs.append(f"{where} [D-040]: a null result must still be reported; set `reported_on` to slide numbers or 'speaker_notes'.")
-        if resolver is None:
+        if resolver is None or significance == "not_tested":
             continue
         marks = significance_marks(resolver, str(entry["source_cell_ref"]))
-        if marks is None:
-            warns.append(f"{where} [D-040]: significance not machine-checked (source is not a single CSV cell in a table with significance stars).")
-            continue
-        starred, value = marks
-        if significance == "significant" and not starred:
-            errs.append(f"{where} [D-040]: recorded as significant, but the source cell ({value:g}) carries no significance marker.")
-        elif significance == "not_significant" and starred:
-            errs.append(f"{where} [D-040]: recorded as not significant, but the source cell ({value:g}) carries significance stars.")
+        if marks is not None:
+            starred, value = marks
+            if significance == "significant" and not starred:
+                errs.append(f"{where} [D-040]: recorded as significant, but the source cell ({value:g}) carries no significance marker.")
+            elif significance == "not_significant" and starred:
+                errs.append(f"{where} [D-040]: recorded as not significant, but the source cell ({value:g}) carries significance stars.")
+        else:
+            found = row_significance(resolver, str(entry["source_cell_ref"]))
+            if found is None:
+                warns.append(
+                    f"{where} [D-040]: significance not machine-checked (the source is not a single CSV cell with significance stars, "
+                    "a p-value column or interval columns)."
+                )
+                continue
+            verdict, value, basis = found
+            if verdict == "unclear":
+                warns.append(
+                    f"{where} [D-141]: significance not machine-checked: the source row has only an {basis}, which excludes zero for any share "
+                    "or ratio too. Cite the test of the difference, or record a level as `not_tested`."
+                )
+            elif verdict == "weak" and significance == "significant":
+                warns.append(f"{where} [D-141]: recorded as significant, but {basis} in the source: significant at 10% only; say so or record `not_significant`.")
+            elif verdict == "not_significant" and significance == "significant":
+                errs.append(f"{where} [D-141]: recorded as significant, but the source row of {value:g} has {basis}.")
+            elif verdict == "significant" and significance == "not_significant":
+                errs.append(f"{where} [D-141]: recorded as not significant, but the source row of {value:g} has {basis}.")
         if significance == "significant" and ((direction == "positive" and value < 0) or (direction == "negative" and value > 0)):
             errs.append(f"{where} [D-040]: direction '{direction}' disagrees with the source value {value:g}.")
     return errs, warns
+
+
+# PAT-STR-005 (D-121, D-129): the decision audit at G2; every check is a warning
+AUDIT_PLACEMENTS = ("main", "appendix", "drop")
+AUDIT_NUMBER_KEYS = ("value", "low", "base", "high", "threshold")
+CASE_WORD_RE = {
+    "en": re.compile(r"\b(?:high|low|best|worst|upside|downside)[- ]case\b|\bup to\b|\bat (?:least|most)\b|\bas (?:much|little) as\b", re.IGNORECASE),
+    "vi": re.compile(r"kịch bản (?:cao|thấp|tốt|xấu)|tối đa|tối thiểu|ít nhất|nhiều nhất|cao nhất|thấp nhất", re.IGNORECASE),
+}
+
+
+def is_number(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def decision_audit_issues(
+    audit: Any, titles: List[str], deck_lang: str, inputs_dir: Optional[Path]
+) -> List[str]:
+    """D-129 / PAT-STR-005: parts present, every finding placed and traced, gates complete, titles within the base case."""
+    tag = "G2 [PAT-STR-005]"
+    if not isinstance(audit, dict):
+        return [f"{tag}: `decision_audit` must be a mapping."]
+    out: List[str] = []
+    missing = [k for k in ("constraints", "strongest_alternative", "flip_point", "range") if k not in audit]
+    if missing:
+        out.append(f"{tag}: `decision_audit` has no {', '.join(missing)}; test the recommendation on each before G2 (`[]` for no constraints).")
+    resolver = SourceResolver(inputs_dir) if inputs_dir is not None else None
+    findings: List[Tuple[str, Dict[str, Any]]] = []
+    for key in ("strongest_alternative", "flip_point", "range"):
+        if isinstance(audit.get(key), dict):
+            findings.append((f"decision_audit.{key}", audit[key]))
+        elif audit.get(key) is not None:
+            out.append(f"{tag}: `decision_audit.{key}` must be a mapping.")
+    for key in ("constraints", "gates"):
+        items = audit.get(key)
+        if items is not None and not isinstance(items, list):
+            out.append(f"{tag}: `decision_audit.{key}` must be a list.")
+            continue
+        for i, item in enumerate(items or []):
+            if isinstance(item, dict):
+                findings.append((f"decision_audit.{key}[{i}]", item))
+            else:
+                out.append(f"{tag}: `decision_audit.{key}[{i}]` must be a mapping.")
+
+    for where, f in findings:
+        placement = f.get("placement")
+        if placement not in AUDIT_PLACEMENTS:
+            out.append(f"{where} [PAT-STR-005]: `placement` must be one of {AUDIT_PLACEMENTS} (found '{placement}').")
+        elif placement == "drop" and not str(f.get("drop_reason", "")).strip():
+            out.append(f"{where} [PAT-STR-005]: a dropped finding needs a one-line `drop_reason`.")
+        numbers = [(k, f[k]) for k in AUDIT_NUMBER_KEYS if is_number(f.get(k))]
+        ref = str(f.get("source_cell_ref", "")).strip()
+        if f.get("open_question") is True:
+            continue
+        if numbers and not ref and not str(f.get("basis", "")).strip():
+            out.append(
+                f"{where} [PAT-STR-005 / PRIN-AI-003]: {', '.join(f'{k} {v:g}' for k, v in numbers)} has no `source_cell_ref` or `basis`; "
+                "trace it to inputs/ or mark it `open_question: true` and ask the owner."
+            )
+        if ref and resolver is not None:
+            val = f.get("value", f.get("base"))
+            if is_number(val):
+                status, msg = resolver.check(ref, val, where, f.get("aggregation"))
+                if status == "error":
+                    out.append(f"{where} [PAT-STR-005 / PRIN-AI-003]: {msg}.")
+
+    flip = audit.get("flip_point") if isinstance(audit.get("flip_point"), dict) else None
+    if flip is not None:
+        if not str(flip.get("input", "")).strip():
+            out.append(f"{tag}: `flip_point` names no `input`.")
+        if flip.get("open_question") is not True and not is_number(flip.get("value")):
+            out.append(f"{tag}: `flip_point` has no `value`; compute it from the inputs or set `open_question: true` and say so at G2.")
+    rng = audit.get("range") if isinstance(audit.get("range"), dict) else None
+    if rng is not None:
+        lo, base, hi = rng.get("low"), rng.get("base"), rng.get("high")
+        if not all(is_number(v) for v in (lo, base, hi)):
+            if rng.get("open_question") is not True:
+                out.append(f"{tag}: `range` needs numeric `low`, `base` and `high`.")
+        elif not lo <= base <= hi:
+            out.append(f"{tag}: `range` must satisfy low <= base <= high (found {lo:g}, {base:g}, {hi:g}).")
+        else:
+            case_re = CASE_WORD_RE.get(deck_lang, CASE_WORD_RE["en"])
+            for idx, title in enumerate(titles, start=1):
+                if case_re.search(title):
+                    continue
+                for m in NUM_TOKEN_RE.finditer(title):
+                    parsed = label_number(m.group(0), deck_lang)
+                    if parsed is None:
+                        continue
+                    shown, dec = parsed
+                    if traced(shown, dec, [float(base)]):
+                        continue
+                    edge = next((name for name, v in (("low", lo), ("high", hi)) if v != base and traced(shown, dec, [float(v)])), None)
+                    if edge:
+                        out.append(
+                            f"Storyline Slide {idx} [PAT-STR-005]: '{m.group(0).strip()}' is the {edge} case of the range "
+                            f"({lo:g} / {base:g} / {hi:g}); state the base case, or say it is the {edge} case."
+                        )
+                        break
+
+    gates = [g for where, g in findings if where.startswith("decision_audit.gates[")]
+    g_place = audit.get("gates_placement", "appendix")
+    if g_place not in ("appendix", "closing"):
+        out.append(f"{tag}: `gates_placement` must be 'appendix' or 'closing' (found '{g_place}').")
+    elif g_place == "closing" and audit.get("owner_choice") is not True:
+        out.append(f"{tag}: gates on the closing slide need the owner's choice; set `owner_choice: true` after asking, or keep them in the appendix (D-121).")
+    if gates and not 2 <= len(gates) <= 5:
+        out.append(f"{tag}: {len(gates)} decision gate(s); use two to five.")
+    for i, g in enumerate(gates):
+        gone = [k for k in ("metric", "threshold", "when", "response") if g.get(k) in (None, "")]
+        if gone:
+            out.append(f"decision_audit.gates[{i}] [PAT-STR-005]: missing {', '.join(gone)}; each gate names a metric, a threshold, a time and a response.")
+        if g_place == "closing" and g.get("placement") in ("appendix",):
+            out.append(f"decision_audit.gates[{i}] [PAT-STR-005]: gates sit on the closing slide; set `placement: main`.")
+        elif g_place == "appendix" and g.get("placement") == "main":
+            out.append(f"decision_audit.gates[{i}] [PAT-STR-005]: `placement: main` puts a gate on the closing slide; set `gates_placement: closing` with the owner's choice, or use `appendix`.")
+    return out
+
+
+def audit_findings(audit: Any) -> Dict[str, Dict[str, Any]]:
+    """Audit findings by the name a slide uses in `audit_refs`: `flip_point`, `constraints[0]`, `gates[1]` (D-130)."""
+    out: Dict[str, Dict[str, Any]] = {}
+    if not isinstance(audit, dict):
+        return out
+    for key in ("strongest_alternative", "flip_point", "range"):
+        if isinstance(audit.get(key), dict):
+            out[key] = audit[key]
+    for key in ("constraints", "gates"):
+        items = audit.get(key)
+        for i, item in enumerate(items if isinstance(items, list) else []):
+            if isinstance(item, dict):
+                out[f"{key}[{i}]"] = item
+    return out
+
+
+def visible_texts(slide: Dict[str, Any], deck_lang: str) -> List[str]:
+    """Every text a reader sees on the slide; speaker notes do not count."""
+    texts = slide_label_texts(slide, deck_lang) + [txt for _, txt in audience_facing_strings(slide)]
+    texts.append(str((slide.get("word_jobs") or {}).get("basis_line", "")))
+    texts += [f"{ip.get('panel_title', '')} {ip.get('caption', '')}" for ip in slide.get("image_panels") or []]
+    texts += [f"{q.get('group_label', '')} {q.get('text', '')}" for q in slide.get("quotes") or []]
+    return texts
+
+
+def slide_shows_number(slide: Dict[str, Any], value: float, deck_lang: str) -> bool:
+    """True when some number visible on the slide is `value` as displayed: within rounding, at a common unit scale, sign ignored."""
+    target = abs(value)
+    for text in visible_texts(slide, deck_lang):
+        for tok in NUM_TOKEN_RE.findall(text):
+            parsed = label_number(tok, deck_lang)
+            if parsed is None:
+                continue
+            shown, decimals = abs(parsed[0]), parsed[1]
+            for scale in (1.0, 100.0, 0.01, 1e3, 1e-3):
+                # rounding alone would let a "2" stand for 2.4, so the displayed value must also be within 5 %
+                if abs(target * scale - shown) <= min(0.5 * 10 ** (-decimals), 0.05 * target * scale) + 1e-9:
+                    return True
+    return False
+
+
+def audit_on_slides_warnings(audit: Any, main_slides: List[Dict[str, Any]], appendix: List[Dict[str, Any]], deck_lang: str) -> List[str]:
+    """D-130 / PAT-STR-005: every finding placed `main` or `appendix` is named in a slide's `audit_refs`, in that part of
+    the deck, and the slide shows its number. Open questions are asked before G2 and need no slide."""
+    out: List[str] = []
+    findings = audit_findings(audit)
+    named: Dict[str, Dict[str, List[Dict[str, Any]]]] = {}
+    for part, group in (("main", main_slides), ("appendix", appendix)):
+        for s in group:
+            for ref in dict.fromkeys(str(r) for r in (s.get("claim_evidence_contract") or {}).get("audit_refs") or []):
+                if ref not in findings:
+                    out.append(
+                        f"{s.get('slide_id')}.claim_evidence_contract.audit_refs [G4.8 / PAT-STR-005]: '{ref}' is no finding of the storyline's "
+                        f"`decision_audit` (found: {', '.join(findings) or 'none'})."
+                    )
+                    continue
+                named.setdefault(ref, {}).setdefault(part, []).append(s)
+    lost: Dict[str, List[str]] = {"main": [], "appendix": []}
+    for name, f in findings.items():
+        part = f.get("placement")
+        if part not in lost or f.get("open_question") is True:
+            continue
+        where = f"decision_audit.{name} [G4.8 / PAT-STR-005]"
+        if name not in named:
+            lost[part].append(name)
+            continue
+        here = named[name].get(part)
+        if not here:
+            other = ", ".join(str(s.get("slide_id")) for group in named[name].values() for s in group)
+            out.append(f"{where}: placed in `{part}` at G2, but only {other} shows it; move it, or ask the owner to change the placement.")
+            continue
+        numbers = [float(f[k]) for k in AUDIT_NUMBER_KEYS if is_number(f.get(k))]
+        if numbers and not any(slide_shows_number(s, v, deck_lang) for s in here for v in numbers):
+            out.append(
+                f"{where}: {', '.join(str(s.get('slide_id')) for s in here)} names this finding but shows none of its numbers "
+                f"({', '.join(f'{v:g}' for v in numbers)}); put the number on the slide."
+            )
+    for part, names in lost.items():
+        if names:
+            label = "main deck" if part == "main" else "appendix"
+            out.append(
+                f"decision_audit [G4.8 / PAT-STR-005]: no slide shows {', '.join(names)}, placed in the {label} at G2; show each one and "
+                "name it in that slide's `claim_evidence_contract.audit_refs`, or ask the owner to drop it."
+            )
+    return out
+
+
+# ==============================================================================
+# PRIN-AI-005 (D-131): a finished analysis reaches the slides without changing its meaning
+# ==============================================================================
+
+UNIT_KINDS = ("answer", "condition", "claim", "alternative", "gate")
+# Words of HEDGE_RE that also have a plain meaning: the month May, a distance, "between stores", "driving range"
+PLAIN_HEDGE_RE = re.compile(
+    r"\b(?:in|by|since|until|from|of|to)\s+May\b|\bMay\s+\d|\b(?:between|range)\b(?!\s+(?:of\s+)?[$€£]?\d)|(?<!\w)khoảng (?:cách|trống)(?!\w)",
+    re.IGNORECASE,
+)
+
+
+# Run 4 (D-132): a finished analysis hedges with more words than PRIN-VIS-006 lists. Kept apart from HEDGE_RE,
+# which the title checks use. A soft claim says the finding itself is uncertain; an approximation rounds a number.
+SOFT_CLAIM_RE = re.compile(
+    r"\b(?:appears?|appeared|seems?|seemed|(?:un)?likely|probably|possibly|perhaps|suggests?|suggested|"
+    r"tends? to|tended to|somewhat)\b"
+    r"|(?<!\w)(?:dường như|có vẻ|có lẽ|nhiều khả năng|có xu hướng|cho thấy có thể)(?!\w)",
+    re.IGNORECASE,
+)
+# "more likely to be in stress" compares probabilities; it is a finding, not a hedge
+PLAIN_LIKELY_RE = re.compile(r"\b(?:more|most|less|least|as|times)\s+(?:un)?likely\b", re.IGNORECASE)
+# A slide that says a difference is not significant states its uncertainty (run 5); counted on the slide side only
+NON_SIGNIFICANT_RE = re.compile(
+    r"\bnot\s+(?:statistically\s+)?significant(?:ly)?\b|\bnon-?significant\b|\bn\.\s?s\.|\bno\s+significant\b"
+    r"|(?<!\w)không có ý nghĩa thống kê(?!\w)",
+    re.IGNORECASE,
+)
+# Run 6 (D-140): "the interval crosses zero" and "the gap is null" say the same; also slide side only
+_MEETS_ZERO = (
+    r"(?:cross(?:es|ed|ing)?|includ(?:es?|ed|ing)|contain(?:s|ed|ing)?|span(?:s|ned|ning)?|overlap(?:s|ped|ping)?|straddl(?:es?|ed|ing))"
+    r"\s+(?:the\s+)?(?:zero|0(?![\d%]|[.,]\d))"
+)
+_NULL_RESULT = (
+    r"(?:(?:is|are|was|were)\s+(?:statistically\s+)?null\b(?!\s+and\s+void|\s+(?:values?|hypothes\w*|cells?))"
+    r"|null\s+(?:results?|findings?|effects?|estimates?|associations?|contrasts?|differences?)\b)"
+)
+NULL_RESULT_RE = re.compile(
+    rf"\b(?:{_MEETS_ZERO}|{_NULL_RESULT})"
+    r"|(?:khoảng tin cậy|KTC)(?:\s+\d+\s*%)?\s+(?:có\s+)?(?:chứa|cắt|bao gồm|đi qua|vắt qua)\s+(?:(?:số|giá trị|mốc|vạch|đường)\s+)?(?:0(?![\d%]|[.,]\d)|không(?!\w))",
+    re.IGNORECASE,
+)
+# The opposite ("does not cross zero", "no interval includes zero") and a chart's axis are taken out first
+NOT_NULL_RESULT_RE = re.compile(
+    rf"(?:\b(?:not|never|cannot)|n['’]t)\s+(?:\w+\s+)?(?:{_MEETS_ZERO}|{_NULL_RESULT})"
+    rf"|\b(?:no|none|neither|nor|axis|axes|scale)\b(?:(?!\b(?:and|but|as|since|because|so|while)\b)[^.;:,|]){{0,40}}?\b(?:{_MEETS_ZERO}|{_NULL_RESULT})",
+    re.IGNORECASE,
+)
+_NUMBER_AHEAD = r"\s+(?:[$€£]?[+−-]?\d|half|a (?:third|quarter|fifth|tenth)|one|two|three|four|five|six|seven|eight|nine|ten)"
+APPROX_RE = re.compile(
+    r"\b(?:about|around|nearly|almost|roughly|some)" + _NUMBER_AHEAD + r"|\bapproximately\b|≈|~\s*\d"
+    r"|(?<!\w)(?:xấp xỉ|ước tính|gần|chừng|tầm)\s+(?:\d|một nửa|một phần)",
+    re.IGNORECASE,
+)
+
+
+def hedge_kinds(text: str) -> set:
+    """Which uncertainty a text states: 'claim' (the PRIN-VIS-006 lists and soft-claim verbs, EN and VI) and/or
+    'approx' (a rounded number such as 'around half', '≈ 20'). Plain meanings of the same words are ignored."""
+    text = PLAIN_LIKELY_RE.sub(" ", PLAIN_HEDGE_RE.sub(" ", str(text or "")))
+    kinds = set()
+    if HEDGE_RE.search(text) or SOFT_CLAIM_RE.search(text):
+        kinds.add("claim")
+    if APPROX_RE.search(text):
+        kinds.add("approx")
+    return kinds
+
+
+def states_non_significance(text: str) -> bool:
+    """The slide says a result is not distinguishable from zero, in words (D-133) or through its interval (D-140)."""
+    return bool(NON_SIGNIFICANT_RE.search(text) or NULL_RESULT_RE.search(NOT_NULL_RESULT_RE.sub(" ", text)))
+
+
+def has_hedge(text: str) -> bool:
+    return bool(hedge_kinds(text))
+
+
+# "in their 30s–40s" names age groups, not the number 40 (D-143)
+DECADES_RE = re.compile(r"\b(?:their|early|mid|late|aged)[\s-]+(?:[1-9]0['’]?s\s*(?:[–—-]|to|and|or)\s*)*[1-9]0['’]?s\b", re.IGNORECASE)
+# "around 50–70%", "≈ 20": the numbers the source itself rounds
+APPROX_NUMBERS_RE = re.compile(
+    r"(?:\b(?:about|around|nearly|almost|roughly|some|approximately)\s+|[≈~]\s*|(?<!\w)(?:khoảng|xấp xỉ|ước tính|gần|chừng|tầm)\s+)"
+    r"[$€£+−-]?\s*(\d[\d.,]*)(?:\s*%)?(?:\s*(?:[–—-]|to|đến)\s*(\d[\d.,]*))?",
+    re.IGNORECASE,
+)
+
+
+def approx_tokens(text: str) -> set:
+    """The number tokens a text states as rounded, without sign."""
+    return {t.rstrip(".,") for m in APPROX_NUMBERS_RE.finditer(str(text or "")) for t in m.groups() if t}
+
+
+def unit_quantities(text: str) -> List[str]:
+    """Number tokens a unit states. Dates, clock times, identifiers, years, decades of age and small bare counts are not quantities to match."""
+    out = []
+    text = DECADES_RE.sub(lambda m: " " * len(m.group(0)), str(text or ""))
+    for m in NUM_TOKEN_RE.finditer(text):
+        before, after = text[: m.start()], text[m.end():]
+        tok = m.group(0).rstrip(".,")
+        if (before and before[-1].isalpha()) or re.search(r"\d[/:]$", before) or re.match(r"[/:]\d", after):
+            continue
+        digits = tok.lstrip("+-−")
+        if digits.isdigit() and not re.match(r"\s*%", after) and (int(digits) <= 10 or 1900 <= int(digits) <= 2100):
+            continue
+        out.append(tok)
+    return out
+
+
+def slide_shows_token(slide: Dict[str, Any], token: str, deck_lang: str) -> bool:
+    """`token` is written as in the source, which may not be in the deck's language: '1,2' and '1.2' are 1.2, while a
+    separator before three digits ('3.500') can be read both ways. A source that rounds (38) also matches a slide that
+    is more precise (38.3), since the slide does not change the number the source states (run 5)."""
+    sep = re.search(r"([.,])(\d+)$", token)
+    if sep and len(sep.group(2)) != 3:
+        reading = label_number(token, "vi" if sep.group(1) == "," else "en")
+        values = [abs(reading[0])] if reading else []
+        places = len(sep.group(2))
+    else:
+        values = number_readings(token)
+        places = 0
+    if any(slide_shows_number(slide, v, deck_lang) for v in set(values)):
+        return True
+    half = 0.5 * 10 ** -places
+    shown = [abs(r[0]) for text in visible_texts(slide, deck_lang) for m in NUM_TOKEN_RE.finditer(text)
+             for r in [label_number(m.group(0).rstrip(".,"), deck_lang)] if r]
+    return any(len(str(x).split(".")[-1]) > places and abs(x - v) < half + 1e-9 for v in set(values) for x in shown if "." in str(x))
+
+
+def shows_more_precisely(slide: Dict[str, Any], token: str, deck_lang: str) -> bool:
+    """The slide shows a number that rounds to `token`, a number the source rounds: 71.0 for 'around 70', 46.4 for 'about 46'.
+    A round ten or hundred allows half its last round place, and never more than a tenth (D-143)."""
+    digits = token.lstrip("+-−")
+    readings = number_readings(digits)
+    decimals = re.search(r"[.,](\d+)$", digits)
+    zeros = len(digits) - len(digits.rstrip("0")) if digits.isdigit() else 0
+    half = 0.5 * 10 ** (zeros if zeros else -len(decimals.group(1)) if decimals else 0)
+    for text in visible_texts(slide, deck_lang):
+        for tok in NUM_TOKEN_RE.findall(text):
+            shown = label_number(tok.rstrip(".,"), deck_lang)
+            if shown and any(0 < abs(abs(shown[0]) - v) <= min(half, 0.1 * v) + 1e-9 for v in readings if v):
+                return True
+    return False
+
+
+def slide_numbers_of(value: Any) -> List[int]:
+    """A list of slide numbers; a bare number is read as a list of one."""
+    return [n for n in (value if isinstance(value, list) else [value]) if isinstance(n, int) and not isinstance(n, bool)]
+
+
+def whole_part_re(part: str) -> "re.Pattern[str]":
+    """`part` as whole numbers and words: '5' is not in '1,5'."""
+    return re.compile(r"(?<![\w.,])" + re.escape(quote_norm(part)) + r"(?!\w|[.,]\d)")
+
+
+def text_holds(text: str, part: str) -> bool:
+    return bool(part) and bool(whole_part_re(part).search(quote_norm(text)))
+
+
+def compile_units(brief: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+    units = brief.get("decision_units")
+    return {str(u["id"]): u for u in units if isinstance(u, dict) and u.get("id")} if isinstance(units, list) else {}
+
+
+def decision_unit_issues(brief: Dict[str, Any], workspace: Optional[Path]) -> List[str]:
+    """G1: the inventory exists, marks the answer critical, and quotes the source where it says it does."""
+    tag = "G1 [PRIN-AI-005]"
+    entry = brief.get("entry", "greenfield")
+    if entry not in ("greenfield", "compile"):
+        return [f"{tag}: `entry` must be 'greenfield' or 'compile' (found '{entry}')."]
+    if entry != "compile":
+        return [f"{tag}: `decision_units` is set without `entry: compile`; add it, or remove the inventory."] if brief.get("decision_units") else []
+    out: List[str] = []
+    for src in brief.get("source_inputs") or []:
+        if isinstance(src, dict) and Path(str(src.get("path", ""))).suffix.lower() in (".pptx", ".ppt"):
+            out.append(f"{tag}: '{src.get('path')}' is a deck; `entry: compile` takes a finished analysis in text form. Redesigning a .pptx is not supported (D-131).")
+    raw = brief.get("decision_units")
+    if not isinstance(raw, list) or not raw:
+        out.append(f"{tag}: `entry: compile` needs `decision_units[]`: the answer, its conditions, claims, alternatives and gates, as the source words them.")
+        return out
+    seen: set = set()
+    unread = 0
+    for i, u in enumerate(raw):
+        where = f"decision_units[{i}] [PRIN-AI-005]"
+        if not isinstance(u, dict):
+            out.append(f"{where}: must be a mapping.")
+            continue
+        gone = [k for k in ("id", "kind", "text", "source_location") if not str(u.get(k) or "").strip()]
+        if not isinstance(u.get("critical"), bool):
+            gone.append("critical (true or false)")
+        if gone:
+            out.append(f"{where}: missing {', '.join(gone)}.")
+        if u.get("kind") and u["kind"] not in UNIT_KINDS:
+            out.append(f"{where}: `kind` must be one of {UNIT_KINDS} (found '{u['kind']}').")
+        if "source_figure" in u and not (isinstance(u["source_figure"], str) and u["source_figure"].strip()):
+            out.append(f"{where}: `source_figure` names the source's own figure or table in words (label and form); leave it out when the source has none.")
+        if u.get("id") and str(u["id"]) in seen:
+            out.append(f"{where}: `id` '{u['id']}' is used twice.")
+        seen.add(str(u.get("id")))
+        if u.get("text") and u.get("source_location") and workspace is not None:
+            source, problem = quote_source_text(workspace, str(u["source_location"]))
+            if source is None:
+                if problem.startswith(QUOTE_SOURCE_ERRORS):
+                    out.append(f"{where}: {problem}.")
+                else:
+                    unread += 1
+            elif not quote_is_verbatim(str(u["text"]), source.replace("**", "")):
+                out.append(f"{where}: the text of '{u.get('id')}' is not in {u['source_location']}; keep the source's wording in the inventory (… for a cut).")
+    if unread:
+        out.append(f"{tag}: {unread} of {len(raw)} units cite a file that is not machine-read; compare their text with the source by eye.")
+    if not any(isinstance(u, dict) and u.get("kind") == "answer" and u.get("critical") is True for u in raw):
+        out.append(f"{tag}: no unit of `kind: answer` is marked `critical: true`.")
+    return out
+
+
+def compile_storyline_issues(fm: Dict[str, Any], brief: Dict[str, Any], titles: List[str], workspace: Optional[Path]) -> List[str]:
+    """G2: every critical unit has a slide or an owner-approved omission; every correction is complete and quotes the source."""
+    tag = "G2 [PRIN-AI-005]"
+    units = compile_units(brief)
+    out: List[str] = []
+    mapped: Dict[str, List[int]] = {}
+    handled: set = set()
+    for i, m in enumerate(fm.get("unit_map") if isinstance(fm.get("unit_map"), list) else []):
+        where = f"unit_map[{i}] [PRIN-AI-005]"
+        if not isinstance(m, dict) or str(m.get("unit")) not in units:
+            out.append(f"{where}: '{m.get('unit') if isinstance(m, dict) else m}' is no unit of the brief's `decision_units` (found: {', '.join(units) or 'none'}).")
+            continue
+        name = str(m["unit"])
+        handled.add(name)
+        slides = slide_numbers_of(m.get("slides"))
+        if m.get("omitted") is True:
+            if slides:
+                out.append(f"{where}: '{name}' is both mapped and `omitted`; keep one.")
+            if not str(m.get("reason") or "").strip() or (units[name].get("critical") is True and m.get("owner_approved") is not True):
+                out.append(f"{where}: leaving out '{name}' needs a `reason`, and for a critical unit the owner's consent (`owner_approved: true`).")
+            continue
+        if not slides:
+            out.append(f"{where}: '{name}' names no `slides`; map it, or record `omitted: true`.")
+        stray = [n for n in slides if n < 1 or (titles and n > len(titles))]
+        if stray:
+            out.append(f"{where}: '{name}' is mapped to slide {', '.join(map(str, stray))}, which the storyline does not have.")
+        mapped[name] = [n for n in slides if n not in stray]
+    lost = [n for n, u in units.items() if u.get("critical") is True and n not in handled]
+    if lost:
+        out.append(f"{tag}: critical units with no slide in `unit_map`: {', '.join(lost)}; map each one, or ask the owner to leave it out.")
+    for name, slides in mapped.items():
+        if units[name].get("kind") == "answer" and "claim" in hedge_kinds(units[name].get("text", "")) and titles and slides and not any(has_hedge(titles[n - 1]) for n in slides):
+            out.append(f"{tag}: the source hedges its answer ('{name}'), but no title of its slides does; keep the uncertainty in the title.")
+
+    corrections = fm.get("corrections")
+    if corrections is not None and not isinstance(corrections, list):
+        out.append(f"{tag}: `corrections` must be a list.")
+    for i, c in enumerate(corrections if isinstance(corrections, list) else []):
+        where = f"corrections[{i}] [PRIN-AI-005]"
+        if not isinstance(c, dict):
+            out.append(f"{where}: must be a mapping.")
+            continue
+        gone = [k for k in ("location", "old", "new", "evidence", "affected_slides") if not c.get(k)]
+        if gone:
+            out.append(f"{where}: missing {', '.join(gone)}; a correction names its place, both values, the evidence and every slide it affects.")
+        old, new = str(c.get("old") or ""), str(c.get("new") or "")
+        if old and quote_norm(old) == quote_norm(new):
+            out.append(f"{where}: `old` and `new` are the same.")
+        if old and c.get("location") and workspace is not None:
+            source, problem = quote_source_text(workspace, str(c["location"]))
+            if source is None and problem.startswith(QUOTE_SOURCE_ERRORS):
+                out.append(f"{where}: {problem}.")
+            elif source is not None and not text_holds(source.replace("**", ""), old):
+                out.append(f"{where}: '{old}' is not in {c['location']}; quote the value the source states.")
+        affected = slide_numbers_of(c.get("affected_slides"))
+        hit = sorted({n for name, slides in mapped.items() if text_holds(units[name].get("text", ""), old) for n in slides} - set(affected))
+        if hit:
+            out.append(f"{where}: slide {', '.join(map(str, hit))} carries a unit with '{old}' and is not in `affected_slides`.")
+    return out
+
+
+def compile_fidelity_warnings(brief: Dict[str, Any], story: Dict[str, Any], slides: List[Dict[str, Any]], deck_lang: str) -> List[str]:
+    """G4: the numbers and hedges of each mapped unit are on its slides; a corrected value shows everywhere it applies.
+    Ranking, conditions and wording stay with the reviewer's unit-by-unit reading."""
+    out: List[str] = []
+    units = compile_units(brief)
+    by_number = {s.get("slide_number"): s for s in slides}
+    corrections = story.get("corrections")
+    corrections = [c for c in corrections if isinstance(c, dict) and c.get("old") and c.get("new")] if isinstance(corrections, list) else []
+    for m in story.get("unit_map") if isinstance(story.get("unit_map"), list) else []:
+        if not isinstance(m, dict) or m.get("omitted") is True or str(m.get("unit")) not in units:
+            continue
+        name = str(m["unit"])
+        numbers = [n for n in slide_numbers_of(m.get("slides")) if n in by_number]
+        where = f"decision_units '{name}' [G4.8 / PRIN-AI-005]"
+        if not numbers:
+            out.append(f"{where}: none of its mapped slides ({', '.join(map(str, slide_numbers_of(m.get('slides')))) or 'none'}) is in the spec.")
+            continue
+        here = [by_number[n] for n in numbers]
+        source_text = quote_norm(units[name].get("text", ""))
+        text = source_text
+        for c in corrections:
+            text = whole_part_re(str(c["old"])).sub(lambda _: quote_norm(str(c["new"])), text)
+        label = f"slide {', '.join(map(str, numbers))}"
+        rounded = approx_tokens(text)
+        precise = {t for t in rounded if any(shows_more_precisely(s, t, deck_lang) for s in here)}
+        gone = [t for t in unit_quantities(text) if t.lstrip("+-−") not in precise and not any(slide_shows_token(s, t, deck_lang) for s in here)]
+        if gone:
+            out.append(f"{where}: {label} does not show {', '.join(gone)}; keep the source's value, or log a correction the owner has seen.")
+        wanted = hedge_kinds(source_text) if units[name].get("critical") is True else set()
+        shown = set().union(*(hedge_kinds(" | ".join(visible_texts(s, deck_lang))) for s in here))
+        if any(states_non_significance(" | ".join(visible_texts(s, deck_lang))) for s in here):
+            shown.add("claim")
+        if "claim" in wanted and "claim" not in shown:
+            out.append(f"{where}: the source is uncertain here, but {label} carries no uncertainty wording; keep the hedge.")
+        elif wanted == {"approx"} and not shown and not (rounded and rounded <= precise):
+            out.append(f"{where}: the source rounds its number ('about', '≈'), but {label} states it as exact; keep the approximation.")
+    for i, c in enumerate(corrections):
+        olds = [t for t in unit_quantities(str(c["old"])) if t not in unit_quantities(str(c["new"]))]
+        news = [t for t in unit_quantities(str(c["new"])) if t not in unit_quantities(str(c["old"]))]
+        for n in slide_numbers_of(c.get("affected_slides")):
+            s = by_number.get(n)
+            if s is None:
+                out.append(f"corrections[{i}] [G4.8 / PRIN-AI-005]: affected slide {n} is not in the spec.")
+                continue
+            missing = [t for t in news if not slide_shows_token(s, t, deck_lang)]
+            if missing:
+                out.append(f"corrections[{i}] [G4.8 / PRIN-AI-005]: slide {n} does not show the corrected value {', '.join(missing)}.")
+            title = str(((s.get("word_jobs") or {}).get("takeaway_title") or {}).get("text", ""))
+            stale = [t for t in olds if text_holds(title, t)]
+            if stale:
+                out.append(f"corrections[{i}] [G4.8 / PRIN-AI-005]: the title of slide {n} still states {', '.join(stale)}, which the correction replaced.")
+    return out
+
+
+def slide_has_exhibit(slide: Dict[str, Any]) -> bool:
+    """A chart, table, diagram or image carries evidence on the slide; text, cards and big numbers do not."""
+    return bool((slide.get("visual_spec") or {}).get("panels") or slide.get("table_spec") or slide.get("diagram_spec")
+                or slide.get("image_spec") or slide.get("image_panels"))
+
+
+PLAN_FAMILIES = {"line_chart", "vertical_bar_chart", "horizontal_bar_chart", "stacked_bar_chart", "slopegraph", "dot_plot",
+                 "dot_whisker_chart", "scatter_plot", "waterfall_chart", "strip_plot"}
+PLAN_LAYOUTS = {"one_sided_left_text", "one_sided_right_text", "two_sided_comparison", "two_sided_paired_views",
+                "small_multiples_grid", "1_plus_4_grid", "data_table", "diagram", "statement_or_transition",
+                "section_divider", "executive_summary", "evidence_columns", "image_evidence", "image_grid", "quote_evidence"}
+PLAN_VALUES_RE = re.compile(r"`values:\s*(\d+)`")
+PLAN_CARDS_RE = re.compile(r"`cards:\s*(\d+)`")
+CARD_WORD_RE = re.compile(r"\b(?:cards?|callouts?|strips?|box(?:es)?)\b|(?<!\w)(?:thẻ|hộp|dải|khung)(?!\w)", re.IGNORECASE)
+
+
+def approved_plan(body: str) -> Dict[int, Dict[str, Any]]:
+    """D-138: the owner-approved G3 table (Section 5 of storyline.md), by slide number: title, and the chart families,
+    layouts, `values: N` and `cards: N` the selected option names by their schema names."""
+    m = G3_SECTION_RE.search(body)
+    if not m:
+        return {}
+    plan: Dict[int, Dict[str, Any]] = {}
+    title_col: Optional[int] = None
+    chosen: List[int] = []
+    for line in body[m.end():].splitlines():
+        if re.match(rf"^#{{1,{len(m.group(1))}}}\s", line):
+            break
+        if not line.lstrip().startswith("|"):
+            title_col = None
+            continue
+        cells = [c.strip() for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
+        if title_col is None:  # the header row
+            heads = [c.lower() for c in cells]
+            found = next((i for i, h in enumerate(heads) if "title" in h), None)
+            if found is not None and "slide" in heads[0]:
+                title_col, chosen = found, [i for i, h in enumerate(heads) if "selected" in h or h.strip("` ") == "layout"]
+            continue
+        number = cells[0].strip("*` ")
+        if not number.isdigit() or len(cells) <= title_col:
+            continue
+        text = " ".join(cells[i] for i in chosen if i < len(cells))
+        names = set(re.findall(r"`([a-z0-9_]+)`", text))  # schema names only, never prose
+        values, cards = PLAN_VALUES_RE.search(text), PLAN_CARDS_RE.search(text)
+        plan[int(number)] = {"title": cells[title_col].strip("*` "), "families": names & PLAN_FAMILIES,
+                             "layouts": names & PLAN_LAYOUTS, "values": int(values.group(1)) if values else None,
+                             "cards": int(cards.group(1)) if cards else None}
+    return plan
+
+
+def shown_values(slide: Dict[str, Any]) -> int:
+    """Numbers a slide's exhibit shows: plotted points and numeric table cells."""
+    points = [dp for p in (slide.get("visual_spec") or {}).get("panels") or [] for s in p.get("series") or []
+              for dp in s.get("data_points") or [] if dp.get("value") is not None]
+    cells = [c for r in (slide.get("table_spec") or {}).get("rows") or [] for c in (r.get("cells") or {}).values()
+             if isinstance(c, dict) and c.get("value") is not None]
+    return len(points) + len(cells)
+
+
+def shown_cards(slide: Dict[str, Any]) -> int:
+    """D-143: the boxes and strips of text beside or under the exhibit: the callout, the recommendation line and the step cards."""
+    jobs = slide.get("word_jobs") or {}
+    texts = [(jobs.get(k) or {}).get("text") if isinstance(jobs.get(k), dict) else jobs.get(k) for k in ("recommendation_callout", "recommendation_line")]
+    steps = [s.get("title") for s in jobs.get("implementation_steps") or []]
+    return sum(bool(str(t or "").strip()) for t in texts + steps)
+
+
+def plan_drift_warnings(body: str, slides: List[Dict[str, Any]]) -> List[str]:
+    """D-138: a title, chart family, layout, amount of data or number of cards that differs from what the owner approved at G3.
+    A recorded `plan_change` clears the slide, except a change of cards it does not mention (D-143)."""
+    plan = approved_plan(body)
+    out: List[str] = []
+
+    def plain(text: str) -> str:
+        return re.sub(r"\s+", " ", re.sub(r"[*`]", "", text)).strip().rstrip(".").casefold()
+
+    for s in slides:
+        row = plan.get(s.get("slide_number"))
+        if row is None:
+            continue
+        change = str((s.get("claim_evidence_contract") or {}).get("plan_change") or "").strip()
+        cards = []
+        if row["cards"] is not None and shown_cards(s) != row["cards"] and not CARD_WORD_RE.search(change):
+            cards = [f"the plan had {row['cards']} card(s) or strip(s) of text, not {shown_cards(s)}"]
+        diffs = []
+        title = str(((s.get("word_jobs") or {}).get("takeaway_title") or {}).get("text", ""))
+        if row["title"] and plain(row["title"]) != plain(title):
+            diffs.append(f"the title was '{row['title']}'")
+        families = {p.get("chart_family") for p in (s.get("visual_spec") or {}).get("panels") or [] if p.get("chart_family")}
+        other = sorted(families - row["families"])
+        if row["families"] and other:
+            diffs.append(f"the chart was {' or '.join(sorted(row['families']))}, not {', '.join(other)}")
+        layout = (s.get("layout_spec") or {}).get("layout_type")
+        if row["layouts"] and layout not in row["layouts"]:
+            diffs.append(f"the layout was {' or '.join(sorted(row['layouts']))}, not {layout}")
+        if row["values"] and shown_values(s) < row["values"]:
+            diffs.append(f"the exhibit had {row['values']} values, not {shown_values(s)}")
+        diffs = cards if change else diffs + cards
+        if diffs:
+            out.append(
+                f"{s.get('slide_id')} [G3 / D-138]: differs from the plan the owner approved: {'; '.join(diffs)}. Go back to the "
+                "approved plan, or show the owner the change and record it with their words in `claim_evidence_contract.plan_change`."
+            )
+    return out
+
+
+def compile_figure_warnings(brief: Dict[str, Any], story: Dict[str, Any], slides: List[Dict[str, Any]]) -> List[str]:
+    """G3 (D-134): a unit the source shows in a figure keeps an exhibit on its slides, unless the owner saw why not."""
+    out: List[str] = []
+    units = compile_units(brief)
+    by_number = {s.get("slide_number"): s for s in slides}
+    for m in story.get("unit_map") if isinstance(story.get("unit_map"), list) else []:
+        if not isinstance(m, dict) or m.get("omitted") is True or str(m.get("unit")) not in units:
+            continue
+        name = str(m["unit"])
+        figure = units[name].get("source_figure")
+        here = [by_number[n] for n in slide_numbers_of(m.get("slides")) if n in by_number]
+        if not (isinstance(figure, str) and figure.strip()) or not here:
+            continue
+        if any(slide_has_exhibit(s) for s in here):
+            continue
+        if any(str((s.get("claim_evidence_contract") or {}).get("source_figure_dropped") or "").strip() for s in here):
+            continue
+        label = ("slides " if len(here) > 1 else "slide ") + ", ".join(str(s.get("slide_number")) for s in here)
+        out.append(
+            f"decision_units '{name}' [G3 / PRIN-AI-005 / D-134]: the source shows it in '{figure.strip()}', but {label} "
+            f"{'have' if len(here) > 1 else 'has'} no chart, table or diagram; rebuild that figure natively from its numbers (ask the owner for them if they are "
+            "not in inputs/), or record the reason the owner saw at G3 in `claim_evidence_contract.source_figure_dropped`."
+        )
+    return out
 
 
 def label_number(label: str, deck_lang: str) -> Optional[Tuple[float, int]]:
@@ -1173,8 +1958,14 @@ def input_numbers(inputs_dir: Path) -> List[float]:
         found: set = set()
         for f in inputs_dir.rglob("*"):
             if f.is_file() and f.suffix.lower() in TEXT_INPUT_SUFFIXES and f.stat().st_size <= 20_000_000:
-                for tok in NUM_TOKEN_RE.findall(f.read_text(encoding="utf-8", errors="ignore")):
-                    found.update(number_readings(tok))
+                text = f.read_text(encoding="utf-8", errors="ignore")
+                header = text.split("\n", 1)[0]
+                # Two neighbouring cells '40,24' are not the number 40.24 (D-130): a comma-separated file is read cell by cell
+                by_cell = f.suffix.lower() == ".csv" and "," in header and ";" not in header
+                cells = (c for row in csv.reader(text.splitlines()) for c in row) if by_cell else [text]
+                for cell in cells:
+                    for tok in NUM_TOKEN_RE.findall(cell):
+                        found.update(number_readings(tok))
         _INPUT_NUMBERS[key] = sorted(found)
     return _INPUT_NUMBERS[key]
 
@@ -1209,12 +2000,544 @@ def untraced_numbers(text: str, deck_lang: str, pool: List[float], skip_percent:
     return out
 
 
+def cited_table_numbers(slide: Dict[str, Any], resolver: Optional["SourceResolver"]) -> List[float]:
+    """Every number in the CSV tables the slide names, in its source line or its cell refs (D-143)."""
+    if resolver is None:
+        return []
+    jobs = slide.get("word_jobs") or {}
+    text = " ".join([str(jobs.get("source_footnote", "")), str(jobs.get("reading_note", "")), *cell_refs(slide)])
+    names = {Path(n.replace("\\", "/")).name for n in re.findall(r"[\w./\\-]+\.csv\b", text)}
+    out: List[float] = []
+    for path in sorted(resolver.inputs_dir.rglob("*.csv")) if names else []:
+        if path.name in names:
+            for row in resolver._rows(path.relative_to(resolver.inputs_dir).as_posix()):
+                out += [v for cell in row for tok in NUM_TOKEN_RE.findall(cell) for v in number_readings(tok)]
+    return out
+
+
+def in_cited_table(phrase: str, numbers: List[float], deck_lang: str) -> bool:
+    """A quantity written with decimals ('32.1%') is a number of a cited table, at the precision written. A whole number
+    could match any table by chance, so it still has to be on the slide."""
+    tokens = [label_number(t.rstrip(".,"), deck_lang) for t in NUM_TOKEN_RE.findall(phrase)]
+    tokens = [t for t in tokens if t]
+    return bool(tokens) and all(
+        places > 0 and any(abs(n * scale - abs(value)) <= 0.5 * 10 ** -places + 1e-9 for n in numbers for scale in (1.0, 100.0))
+        for value, places in ((t[0], t[1]) for t in tokens)
+    )
+
+
 def quantity_mismatch(phrase: str, q: float, kind: str, values: List[float], label_numbers: List[float]) -> Optional[float]:
     """The tolerance missed when no plotted number supports a stated quantity, else None."""
     tol = max(3.0, 0.1 * abs(q))
     if any(abs(abs(q) - c) <= tol for c in quantity_candidates(values, label_numbers, kind)):
         return None
     return tol
+
+
+# ==============================================================================
+# PAT-TTL-002 (D-120 §5 step 1, D-121 §4): each title against its own slide, title shapes across the deck
+# ==============================================================================
+
+FOCAL_ROLES = ("focal_primary_tier1", "focal_secondary_tier2")
+# Connector shapes a title can lean on; a title with none is the plain one-clause shape, which may dominate.
+TITLE_SHAPES: Dict[str, List[Tuple[str, re.Pattern]]] = {
+    "en": [
+        ("', so'", re.compile(r",\s*so\b", re.IGNORECASE)),
+        ("colon", re.compile(r"\S:\s")),
+        ("dash", re.compile(r"\s[—–-]\s")),
+        ("'while'", re.compile(r"\bwhile\b", re.IGNORECASE)),
+        ("', but'", re.compile(r",\s*but\b", re.IGNORECASE)),
+    ],
+    "vi": [
+        ("'nên'", re.compile(r"(?<!trở\s)\bnên\b", re.IGNORECASE)),
+        ("'do đó'", re.compile(r"\bdo đó\b", re.IGNORECASE)),
+        ("'vì vậy'", re.compile(r"\bvì vậy\b", re.IGNORECASE)),
+        ("colon", re.compile(r"\S:\s")),
+        ("dash", re.compile(r"\s[—–-]\s")),
+        ("'trong khi'", re.compile(r"\btrong khi\b", re.IGNORECASE)),
+        ("'nhưng'", re.compile(r"\bnhưng\b", re.IGNORECASE)),
+    ],
+}
+# Project heuristics set on the six benchmark decks on 2026-12-09 (CONF-024, D-122 §1): no deck repeats a connector
+# shape on two titles in a row, and the highest share of one shape is 1 of 4 titles. The share check waits for a deck
+# of eight titles, as the card says; no benchmark is that long yet.
+TITLE_SHAPE_MAX_RUN = 2
+TITLE_SHAPE_MAX_SHARE = 0.25
+TITLE_SHAPE_MIN_TITLES = 8
+# A word that sets two named things against each other: a non-focal name the title contrasts with is allowed.
+CONTRAST_RE = {
+    "en": re.compile(
+        r"\b(?:while|whereas|but|than|vs\.?|versus|compared|unlike|against|except|yet|exceed\w*|outpac\w*|outgr\w*|above|below|behind|ahead)\b",
+        re.IGNORECASE,
+    ),
+    "vi": re.compile(r"\b(?:trong khi|nhưng|còn|so với|hơn|khác với|ngoài|trái với|vượt|kém|thua)\b", re.IGNORECASE),
+}
+COUNT_WORD_RE = {
+    "en": re.compile(r"\b(two|three|four|five|six|seven|eight|nine|ten|\d{1,2})\s+([a-z][a-z-]*)(?:\s+([a-z][a-z-]*))?", re.IGNORECASE),
+    "vi": re.compile(r"(?<![\w$])(hai|ba|bốn|sáu|bảy|tám|chín|mười|\d{1,2})\s+(\w+)", re.IGNORECASE),
+}
+VI_COUNT_WORDS = {"hai": 2, "ba": 3, "bốn": 4, "sáu": 6, "bảy": 7, "tám": 8, "chín": 9, "mười": 10}
+# Nouns after a number that measure time or amount, not elements on the slide
+COUNT_SKIP_NOUNS = {
+    "en": {"years", "months", "weeks", "days", "hours", "minutes", "seconds", "quarters", "halves", "thirds", "times",
+           "points", "percent", "cents", "dollars", "units", "decades", "shifts", "tenths", "fifths"},
+    "vi": {"năm", "tháng", "quý", "tuần", "ngày", "giờ", "phút", "giây", "lần", "điểm", "triệu", "tỷ", "nghìn", "ngàn",
+           "trăm", "đồng", "phần", "ca", "thập"},
+}
+ENGLISH_NON_NOUNS = {"this", "thus", "does", "less", "across", "always", "perhaps", "versus", "towards", "besides", "sometimes"}
+SHORT_UNIT_RE = (
+    (re.compile(r"\d\s*pp\b", re.IGNORECASE), {"en": "percentage points", "vi": "điểm phần trăm"}),
+    (re.compile(r"\b\d+(?:[.,]\d+)?\s*[x×](?![\w-])"), {"en": "N times", "vi": "gấp N lần"}),
+)
+BARE_POINTS_RE = {
+    "en": re.compile(r"\b\d+(?:[.,]\d+)?\s+points?\b", re.IGNORECASE),
+    "vi": re.compile(r"\b\d+(?:[.,]\d+)?\s+điểm\b(?!\s+phần\s+trăm)", re.IGNORECASE),
+}
+
+
+def title_shape(title: str, deck_lang: str) -> Optional[str]:
+    """The first connector shape in a title, or None for a plain one-clause title."""
+    hits = [(m.start(), name) for name, rx in TITLE_SHAPES.get(deck_lang, TITLE_SHAPES["en"]) if (m := rx.search(title or ""))]
+    return min(hits)[1] if hits else None
+
+
+def title_shape_warnings(titles: List[Tuple[str, str]], deck_lang: str, gate: str) -> List[str]:
+    """Shape variety across the main deck: no shape three titles in a row, none on more than a quarter of 8+ titles."""
+    out: List[str] = []
+    shapes = [(where, title_shape(t, deck_lang)) for where, t in titles if t.strip()]
+    run = 0
+    for i, (where, shape) in enumerate(shapes):
+        run = run + 1 if shape and i and shape == shapes[i - 1][1] else 1
+        if shape and run == TITLE_SHAPE_MAX_RUN + 1:
+            out.append(
+                f"{where} [{gate} / PAT-TTL-002]: three titles in a row use the {shape} shape; "
+                "rewrite one as a plain clause that states the finding."
+            )
+    if len(shapes) >= TITLE_SHAPE_MIN_TITLES:
+        counts: Dict[str, int] = {}
+        for _, shape in shapes:
+            if shape:
+                counts[shape] = counts.get(shape, 0) + 1
+        for shape, n in sorted(counts.items()):
+            if n > TITLE_SHAPE_MAX_SHARE * len(shapes):
+                out.append(
+                    f"Deck titles [{gate} / PAT-TTL-002]: {n} of {len(shapes)} titles use the {shape} shape; "
+                    "vary the sentence shape so the titles do not read as one template."
+                )
+    return out
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# PAT-DSN-009 (D-125): vary the conclusion device and the layout across the deck, never the chart form
+# ---------------------------------------------------------------------------------------------------------------------
+# Measured on the six benchmark runs on 2026-12-10 (content slides only): 3-5 content slides per deck, one device on
+# 50-100 % of them with runs of up to five, one layout on 50-100 %. A level above that would never fire, so the checks
+# start one slide above the largest benchmark (devices) or at the card's fifteen (layouts), and "more than half" comes
+# from the card's "most". Provisional project heuristics, untested on data until a benchmark is that long (CONF-024).
+VARIETY_SKIP_LAYOUTS = {"section_divider", "executive_summary", "statement_or_transition"}
+DEVICE_MIN_SLIDES = 6
+DEVICE_MAX_SHARE = 0.5
+DEVICE_MAX_RUN = 2
+LAYOUT_MIN_SLIDES = 15
+LAYOUT_MAX_SHARE = 0.5
+
+
+def conclusion_device(slide: Dict[str, Any]) -> str:
+    """The conclusion device a slide carries: its set of annotations, callout and recommendation line, or title_only."""
+    wj = slide.get("word_jobs") or {}
+    parts = []
+    if wj.get("annotations"):
+        parts.append("annotation")
+    if str((wj.get("recommendation_callout") or {}).get("text", "")).strip():
+        parts.append("callout")
+    if str((wj.get("recommendation_line") or {}).get("text", "")).strip():
+        parts.append("recommendation line")
+    return " + ".join(parts) or "title only"
+
+
+# PAT-VIS-016 (D-128): estimates the deck computes from traced drivers
+FORMULA_OPS = {ast.Add: lambda a, b: a + b, ast.Sub: lambda a, b: a - b, ast.Mult: lambda a, b: a * b, ast.Div: lambda a, b: a / b}
+
+
+def formula_ast(formula: str) -> ast.AST:
+    """Parse an estimate formula: numbers, names, + - * / and brackets only (× and ÷ read as * and /)."""
+    tree = ast.parse(str(formula).replace("×", "*").replace("÷", "/").strip(), mode="eval")
+    for node in ast.walk(tree):
+        ok = isinstance(node, (ast.Expression, ast.BinOp, ast.UnaryOp, ast.Name, ast.Load, ast.USub, ast.UAdd, *FORMULA_OPS))
+        ok = ok or (isinstance(node, ast.Constant) and isinstance(node.value, (int, float)) and not isinstance(node.value, bool))
+        if not ok:
+            raise ValueError(f"'{type(node).__name__}' is not arithmetic")
+    return tree
+
+
+def formula_names(formula: str) -> List[str]:
+    """Driver ids a formula uses, in order of first use."""
+    out: List[str] = []
+    for node in ast.walk(formula_ast(formula)):
+        if isinstance(node, ast.Name) and node.id not in out:
+            out.append(node.id)
+    return out
+
+
+def eval_formula(formula: str, env: Dict[str, float]) -> float:
+    """Evaluate an estimate formula over driver values; never runs code (KeyError on an unknown id, ZeroDivisionError)."""
+
+    def ev(node: ast.AST) -> float:
+        if isinstance(node, ast.Expression):
+            return ev(node.body)
+        if isinstance(node, ast.Constant):
+            return float(node.value)
+        if isinstance(node, ast.Name):
+            return float(env[node.id])
+        if isinstance(node, ast.UnaryOp):
+            return -ev(node.operand) if isinstance(node.op, ast.USub) else ev(node.operand)
+        assert isinstance(node, ast.BinOp)
+        return FORMULA_OPS[type(node.op)](ev(node.left), ev(node.right))
+
+    return ev(formula_ast(formula))
+
+
+def close_to(a: float, b: float) -> bool:
+    """Equal within rounding: 0.5 % of the larger magnitude."""
+    return abs(a - b) <= max(0.005 * max(abs(a), abs(b)), 1e-9)
+
+
+def estimate_warnings(spec: Dict[str, Any], resolver: Optional["SourceResolver"]) -> List[str]:
+    """D-128 (PAT-VIS-016): formulas recompute, estimates declare their basis, slides show it, and driver tables hold."""
+    out: List[str] = []
+    estimates = {str(e.get("estimate_id")): e for e in spec.get("estimates") or []}
+    slides = list(spec.get("slides") or []) + list(spec.get("appendix_slides") or [])
+    sens_tables = {str((s.get("table_spec") or {}).get("sensitivity_for")): s for s in slides if (s.get("table_spec") or {}).get("sensitivity_for")}
+    usable: Dict[str, Tuple[List[str], Dict[str, float]]] = {}
+    for e_id, est in estimates.items():
+        loc = f"estimates.{e_id}"
+        drivers = {str(d.get("driver_id")): d for d in est.get("drivers") or []}
+        env = {k: float(d["value"]) for k, d in drivers.items() if isinstance(d.get("value"), (int, float))}
+        try:
+            names = formula_names(str(est.get("formula", "")))
+        except (SyntaxError, ValueError) as exc:
+            out.append(f"{loc} [PAT-VIS-016]: `formula` '{est.get('formula')}' is not plain arithmetic over driver ids ({exc}).")
+            continue
+        unknown = [n for n in names if n not in drivers]
+        if unknown:
+            out.append(f"{loc} [PAT-VIS-016]: `formula` uses {', '.join(unknown)}, which no driver defines.")
+            continue
+        try:
+            got = eval_formula(str(est["formula"]), env)
+        except (KeyError, ZeroDivisionError) as exc:
+            out.append(f"{loc} [PAT-VIS-016]: `formula` cannot be evaluated ({type(exc).__name__}).")
+            continue
+        usable[e_id] = (names, env)
+        if isinstance(est.get("value"), (int, float)) and not close_to(got, float(est["value"])):
+            out.append(f"{loc} [PAT-VIS-016]: `formula` gives {got:g} from its drivers, but `value` is {est['value']:g}; fix one of them.")
+        if not [a for a in est.get("assumptions") or [] if str(a).strip()]:
+            out.append(f"{loc} [PAT-VIS-016]: an estimate states at least one assumption in `assumptions`.")
+        for k in names:
+            d = drivers[k]
+            ref = str(d.get("source_cell_ref", "")).strip()
+            if not ref and not str(d.get("basis", "")).strip():
+                out.append(f"{loc}.drivers.{k} [PAT-VIS-016]: a driver is traced (`source_cell_ref`) or says where its value comes from (`basis`).")
+            elif ref and resolver is not None:
+                status, msg = resolver.check(ref, d.get("value"), str(d.get("value_label", "")), d.get("aggregation"), d.get("source_unit_factor"))
+                if status == "error":
+                    out.append(f"{loc}.drivers.{k} [G4.9 / PAT-VIS-016]: {msg}.")
+            rng = d.get("range") or {}
+            if rng and isinstance(d.get("value"), (int, float)) and not (float(rng.get("low", 0)) <= float(d["value"]) <= float(rng.get("high", 0))):
+                out.append(f"{loc}.drivers.{k} [PAT-VIS-016]: the value {d['value']:g} lies outside its range {rng.get('low')}-{rng.get('high')}.")
+        if len(names) >= 3:
+            no_range = [k for k in names if not drivers[k].get("range")]
+            if no_range:
+                out.append(f"{loc} [PAT-VIS-016]: an estimate built from three or more drivers gives each a `range` (low, high, basis); missing on {', '.join(no_range)}.")
+            if spec.get("appendix_slides") and e_id not in sens_tables:
+                out.append(
+                    f"{loc} [PAT-VIS-016]: an estimate built from {len(names)} drivers needs a driver table in the appendix "
+                    "(a `data_table` with `table_spec.sensitivity_for`)."
+                )
+
+    # Slides that show an estimate: the shown value matches it and the basis line names every driver
+    for sl in slides:
+        s_id = str(sl.get("slide_id", "?"))
+        ts_ = sl.get("table_spec") or {}
+        shown: List[Tuple[str, str, Any, Any]] = []
+        for p in (sl.get("visual_spec") or {}).get("panels") or []:
+            for ser in p.get("series") or []:
+                for dp in ser.get("data_points") or []:
+                    if dp.get("estimate_id"):
+                        shown.append((f"{s_id}.{p.get('panel_id')}[{dp.get('category')}]", str(dp["estimate_id"]), dp.get("value"), dp.get("source_unit_factor")))
+        if not ts_.get("sensitivity_for"):
+            for row in list(ts_.get("rows") or []) + ([ts_["summary_row"]] if ts_.get("summary_row") else []):
+                for c_id, cell in (row.get("cells") or {}).items():
+                    if isinstance(cell, dict) and cell.get("estimate_id"):
+                        shown.append((f"{s_id}.table.{row.get('row_id')}.{c_id}", str(cell["estimate_id"]), cell.get("value"), cell.get("source_unit_factor")))
+        basis = re.sub(r"\s+", " ", str((sl.get("word_jobs") or {}).get("basis_line", ""))).lower()
+        for loc, e_id, value, factor in shown:
+            est = estimates.get(e_id)
+            if est is None:
+                out.append(f"{loc} [PAT-VIS-016]: `estimate_id` '{e_id}' is not in `estimates`.")
+                continue
+            if isinstance(value, (int, float)) and isinstance(est.get("value"), (int, float)) and not close_to(float(value), float(est["value"]) * float(factor or 1.0)):
+                out.append(f"{loc} [PAT-VIS-016]: shows {value:g}, but estimate '{e_id}' is {est['value']:g}.")
+        for e_id in dict.fromkeys(e for _, e, _, _ in shown):
+            if e_id not in usable:
+                continue
+            drivers = {str(d.get("driver_id")): d for d in estimates[e_id].get("drivers") or []}
+            if not basis:
+                out.append(f"{s_id} [PAT-VIS-016]: the slide shows estimate '{e_id}'; give its build in `word_jobs.basis_line` (every driver's value and the operators).")
+                continue
+            missing = [str(drivers[k].get("value_label") or drivers[k].get("value")) for k in usable[e_id][0]
+                       if re.sub(r"\s+", " ", str(drivers[k].get("value_label") or drivers[k].get("value"))).lower() not in basis]
+            if missing:
+                out.append(f"{s_id}.basis_line [PAT-VIS-016]: the basis line of '{e_id}' does not show {', '.join(missing)}; name every driver's value.")
+
+    # Driver tables: one row per ranged driver, results recomputed, ordered by swing, the largest swing the focal row
+    for e_id, sl in sens_tables.items():
+        s_id = str(sl.get("slide_id", "?"))
+        table = sl.get("table_spec") or {}
+        if e_id not in estimates:
+            out.append(f"{s_id} [PAT-VIS-016]: `sensitivity_for` names '{e_id}', which is not in `estimates`.")
+            continue
+        if e_id not in usable:
+            continue
+        names, env = usable[e_id]
+        formula = str(estimates[e_id]["formula"])
+        drivers = {str(d.get("driver_id")): d for d in estimates[e_id].get("drivers") or []}
+        rows = table.get("rows") or []
+        swings: List[Tuple[str, float]] = []
+        for row in rows:
+            r_id = str(row.get("row_id"))
+            loc = f"{s_id}.table.{r_id}"
+            d = drivers.get(r_id)
+            if d is None or r_id not in names:
+                out.append(f"{loc} [PAT-VIS-016]: a driver-table row is named after a driver of '{e_id}' (`row_id` = `driver_id`).")
+                continue
+            cells = row.get("cells") or {}
+            num = {k: (cells.get(k) or {}).get("value") for k in ("low", "high", "result_low", "result_high")}
+            if not all(isinstance(v, (int, float)) for v in num.values()):
+                out.append(f"{loc} [PAT-VIS-016]: a driver-table row has number cells `low`, `high`, `result_low` and `result_high`.")
+                continue
+            rng = d.get("range") or {}
+            if rng and not (close_to(float(num["low"]), float(rng.get("low", 0))) and close_to(float(num["high"]), float(rng.get("high", 0)))):
+                out.append(f"{loc} [PAT-VIS-016]: low and high differ from the driver's range ({rng.get('low')}-{rng.get('high')}).")
+            for end in ("low", "high"):
+                try:
+                    want = eval_formula(formula, {**env, r_id: float(num[end])})
+                except ZeroDivisionError:
+                    continue
+                if not close_to(float(num[f"result_{end}"]), want):
+                    out.append(f"{loc} [PAT-VIS-016]: `result_{end}` is {num[f'result_' + end]:g}; the formula gives {want:g} with {r_id} at its {end} and the rest at their values.")
+            swings.append((r_id, abs(float(num["result_high"]) - float(num["result_low"]))))
+        missing = [k for k in names if drivers[k].get("range") and k not in {str(r.get("row_id")) for r in rows}]
+        if missing:
+            out.append(f"{s_id} [PAT-VIS-016]: the driver table of '{e_id}' has no row for {', '.join(missing)}.")
+        if swings:
+            if [r for r, _ in swings] != [r for r, _ in sorted(swings, key=lambda t: -t[1])]:
+                out.append(f"{s_id} [PAT-VIS-016]: order the driver table by how far the result moves, largest first.")
+            top = max(swings, key=lambda t: t[1])[0]
+            focal = table.get("focal") or {}
+            if not (focal.get("kind") == "row" and str(focal.get("row_id")) == top):
+                out.append(f"{s_id} [PAT-VIS-016 / PRIN-DSN-004]: make the largest swing ('{top}') the one focal row of the driver table.")
+    return out
+
+
+def deck_variety_warnings(main_slides: List[Dict[str, Any]]) -> List[str]:
+    """Device share and runs on 6+ content slides, layout share on 15+; slides in one `parallel_set` may repeat."""
+    out: List[str] = []
+    content = [s for s in main_slides if (s.get("layout_spec") or {}).get("layout_type") not in VARIETY_SKIP_LAYOUTS]
+    n = len(content)
+    if n >= DEVICE_MIN_SLIDES:
+        devices = [conclusion_device(s) for s in content]
+        sets = [str((s.get("layout_spec") or {}).get("parallel_set", "")).strip() for s in content]
+        for i in range(DEVICE_MAX_RUN, n):
+            window = range(i - DEVICE_MAX_RUN, i + 1)
+            if len({devices[j] for j in window}) == 1 and not (sets[i] and len({sets[j] for j in window}) == 1):
+                out.append(
+                    f"{content[i].get('slide_id')} [G4 / PAT-DSN-009]: three content slides in a row close with "
+                    f"{devices[i]}; give one of them the device its message needs (a note on the chart, a callout for "
+                    "the action, or the title alone), or declare them one `parallel_set`."
+                )
+        for device in sorted(set(devices)):
+            k = devices.count(device)
+            if k > DEVICE_MAX_SHARE * n:
+                out.append(
+                    f"Deck devices [G4 / PAT-DSN-009]: {k} of {n} content slides close with {device}; "
+                    "vary how the conclusion is delivered, never the chart form."
+                )
+    if n >= LAYOUT_MIN_SLIDES:
+        layouts = [str((s.get("layout_spec") or {}).get("layout_type", "")) for s in content]
+        for layout in sorted(set(layouts)):
+            k = layouts.count(layout)
+            if k > LAYOUT_MAX_SHARE * n:
+                out.append(
+                    f"Deck layouts [G4 / PAT-DSN-009]: {k} of {n} content slides use `{layout}`; "
+                    "choose each layout from what that slide must show, not from the slide before."
+                )
+    return out
+
+
+def _name_tokens(name: str) -> set:
+    """Significant words of a category or series name, parenthetical counts and plural 's' dropped."""
+    base = re.sub(r"\([^)]*\)", " ", str(name))
+    return {w[:-1] if len(w) > 4 and w.endswith("s") else w for w in word_tokens(base) if len(w) > 2}
+
+
+def slide_elements(slide: Dict[str, Any]) -> Tuple[List[str], List[str], List[int]]:
+    """(focal names, context names, element counts) of a slide's chart panels, table, tiles and diagram."""
+    focal: List[str] = []
+    context: List[str] = []
+    counts: List[int] = []
+    panels = (slide.get("visual_spec") or {}).get("panels") or []
+    for p in panels:
+        series = p.get("series") or []
+        cats = [str(c) for c in (p.get("x_axis") or {}).get("categories") or []]
+        counts += [len(cats), len(series)]
+        multi = len(series) > 1
+        for ser in series:
+            ser_focal = ser.get("visual_role") in FOCAL_ROLES
+            if multi:
+                (focal if ser_focal else context).append(str(ser.get("series_name", "")))
+            points = ser.get("data_points") or []
+            point_focal = [str(dp.get("category", "")) for dp in points if dp.get("point_visual_role_override") in FOCAL_ROLES]
+            if not multi and not ser_focal:
+                focal += point_focal
+                context += [str(dp.get("category", "")) for dp in points if str(dp.get("category", "")) not in point_focal]
+            elif multi:
+                focal += point_focal
+            counts.append(len(points))
+    if len(panels) > 1:
+        counts.append(len(panels))
+    rows = table_rows(slide.get("table_spec") or {})
+    if rows:
+        counts.append(len(rows))
+    steps = (slide.get("word_jobs") or {}).get("implementation_steps") or []
+    if steps:
+        counts.append(len(steps))
+        focal += [str(st.get("title", "")) for st in steps if st.get("focal")]
+    diagram = slide.get("diagram_spec") or {}
+    for key, sub in (("process_flow", "steps"), ("matrix_2x2", "items"), ("decision_flow", "nodes")):
+        items = (diagram.get(key) or {}).get(sub) or []
+        if items:
+            counts.append(len(items))
+    focal = [n for n in dict.fromkeys(focal) if n.strip()]
+    if focal:
+        counts.append(len(focal))
+    # The primary accent of one panel: "two drinks" over two tier-1 bars and two tier-2 bars
+    for p in panels:
+        series = p.get("series") or []
+        tier1 = {str(dp.get("category", "")) for ser in series for dp in ser.get("data_points") or []
+                 if dp.get("point_visual_role_override") == "focal_primary_tier1"}
+        if len(series) > 1:
+            tier1 |= {str(ser.get("series_name", "")) for ser in series if ser.get("visual_role") == "focal_primary_tier1"}
+        if tier1:
+            counts.append(len(tier1))
+    return focal, [n for n in dict.fromkeys(context) if n.strip() and n not in focal], counts
+
+
+def count_word_hits(title: str, deck_lang: str) -> List[Tuple[str, int]]:
+    """'three regions', 'hai khung giờ': (phrase, count) for a number before a noun that counts elements."""
+    out = []
+    for m in COUNT_WORD_RE.get(deck_lang, COUNT_WORD_RE["en"]).finditer(title or ""):
+        word, noun = m.group(1).lower(), m.group(2).lower()
+        if deck_lang != "vi":
+            # "three regions", "three coastal regions": the plural noun right after the number or one word later
+            nxt = (m.group(3) or "").lower()
+            if not english_plural(noun):
+                if not english_plural(nxt):
+                    continue
+                noun = nxt
+        if noun in COUNT_SKIP_NOUNS.get(deck_lang, set()):
+            continue
+        before, after = title[: m.start()], title[m.end():]
+        if before.rstrip().endswith(("$", "€", "£", "₫")) or re.match(r"\s*(?:%|phần trăm|percent)", after, re.IGNORECASE):
+            continue
+        if word.isdigit():
+            n = int(word)
+        elif deck_lang == "vi":
+            n = VI_COUNT_WORDS[word]
+        else:
+            n = NUMBER_WORDS[word]
+        out.append((f"{m.group(1)} {m.group(2)}" if noun == m.group(2).lower() else f"{m.group(1)} {m.group(2)} {m.group(3)}", n))
+    return out
+
+
+def english_plural(word: str) -> bool:
+    return len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us", "is")) and word not in ENGLISH_NON_NOUNS
+
+
+def title_claim_warnings(slide: Dict[str, Any], deck_lang: str, slide_numbers: List[float]) -> List[str]:
+    """Accent and count word of one takeaway title against its own slide (PAT-TTL-002).
+
+    The title says what it names through `color_tie_spans[].linked_series_or_category`; a generic link
+    ("focal series") names nothing a script can check, so only links to a real series or category are tested."""
+    s_id = slide.get("slide_id", "slide")
+    tt = (slide.get("word_jobs") or {}).get("takeaway_title") or {}
+    title = str(tt.get("text", ""))
+    focal, context, counts = slide_elements(slide)
+    out: List[str] = []
+    if not title.strip():
+        return out
+    by_name = {n.casefold(): n for n in focal + context}
+    for span in tt.get("color_tie_spans") or []:
+        target = str(span.get("linked_series_or_category", "")).strip()
+        if by_name.get(target.casefold()) in context:
+            out.append(
+                f"{s_id}.takeaway_title [G4.8 / PAT-TTL-002]: '{span.get('substring')}' is tied to '{target}', which is drawn in the "
+                "context tier; put what the title names in the focal tier."
+            )
+    if focal and not CONTRAST_RE.get(deck_lang, CONTRAST_RE["en"]).search(title):
+        t_tokens = _name_tokens(title)
+        named = [n for n in context if len(tok := _name_tokens(n)) >= 2 and tok <= t_tokens]
+        if named:
+            out.append(
+                f"{s_id}.takeaway_title [G4.8 / PAT-TTL-002]: the title names {', '.join(named[:3])}, but the accent is on "
+                f"{', '.join(focal[:3])}; make what the title names focal, or set the two against each other in so many words."
+            )
+    chart_or_table = bool((slide.get("visual_spec") or {}).get("panels") or table_rows(slide.get("table_spec") or {}))
+    if not chart_or_table or not counts:
+        return out
+    for phrase, n in count_word_hits(title, deck_lang):
+        if phrase[:1].isdigit() and any(abs(abs(v) - n) < 1e-9 for v in slide_numbers):
+            continue  # "22 baristas": a plotted quantity, not a count of elements
+        if n not in counts:
+            out.append(
+                f"{s_id}.takeaway_title [G4.8 / PAT-TTL-002]: '{phrase}' counts {n}, but the slide shows "
+                f"{', '.join(str(c) for c in sorted(set(counts)))} element(s) (focal: {len(focal)}); match the count to the chart."
+            )
+    return out
+
+
+def unit_wording_warnings(texts: List[Tuple[str, str]], deck_lang: str, percent_slide: bool, s_id: str) -> List[str]:
+    """Short unit forms ('pp', 'Nx') in sentences, and bare 'points' after a percentage difference (PAT-TTL-002)."""
+    out = []
+    lang = deck_lang if deck_lang in ("en", "vi") else "en"
+    for loc, text in texts:
+        for rx, word in SHORT_UNIT_RE:
+            m = rx.search(text or "")
+            if m:
+                out.append(
+                    f"{s_id}.{loc} [LANG-{lang.upper()} / PAT-TTL-002]: '{m.group(0).strip()}' in a sentence; write "
+                    f"'{word[lang]}' and keep the short form for labels: '{text.strip()[:90]}'."
+                )
+        if percent_slide:
+            m = BARE_POINTS_RE[lang].search(text or "")
+            if m:
+                out.append(
+                    f"{s_id}.{loc} [LANG-{lang.upper()} / PAT-TTL-002]: '{m.group(0)}' after a percentage difference; write "
+                    f"'{'percentage points' if lang == 'en' else 'điểm phần trăm'}': '{text.strip()[:90]}'."
+                )
+    return out
+
+
+def percent_slide(slide: Dict[str, Any]) -> bool:
+    """True when the slide's values are percentages, so a difference between them is in percentage points."""
+    wj = slide.get("word_jobs") or {}
+    if re.search(r"%|percent|phần trăm", str(wj.get("chart_title", "")), re.IGNORECASE):
+        return True
+    for p in (slide.get("visual_spec") or {}).get("panels") or []:
+        if any("%" in str((p.get(ax) or {}).get("number_format", "")) for ax in ("x_axis", "y_axis")):
+            return True
+        if any(str(dp.get("formatted_label", "")).rstrip().endswith("%") for ser in p.get("series") or [] for dp in ser.get("data_points") or []):
+            return True
+    return False
 
 
 def single_cell(resolver: "SourceResolver", ref: str) -> Optional[Tuple[str, int, int]]:
@@ -1240,8 +2563,29 @@ def source_cell_value(resolver: "SourceResolver", ref: str) -> Optional[float]:
     return parse_number(STARS_RE.sub("", rows[r - 1][c - 1]))
 
 
-LOW_HEADER_RE = re.compile(r"\b(?:ci_?lo(?:w|wer)?|lower|lb\d*|ll)\b", re.IGNORECASE)
-HIGH_HEADER_RE = re.compile(r"\b(?:ci_?hi(?:gh|gher)?|upper|ub\d*|ul)\b", re.IGNORECASE)
+# D-141: "ci95_low_pp", "lb95", "95% CI lower", "Lower bound"; not "Lower secondary", a category
+_BOUND_TAIL = r"(?:[\W_]*(?:ci|conf(?:idence)?|bound|limit|pp|pct|\d+))*[\W_]*$"
+LOW_HEADER_RE = re.compile(rf"(?<![a-z\d])(?:ci[\W_]*\d*[\W_]*lo(?:w|wer)?|lb_?\d*|ll)(?![a-z\d])|^\W*lower{_BOUND_TAIL}", re.IGNORECASE)
+HIGH_HEADER_RE = re.compile(rf"(?<![a-z\d])(?:ci[\W_]*\d*[\W_]*hi(?:gh|gher)?|ci[\W_]*\d*[\W_]*up(?:per)?|ub_?\d*|ul)(?![a-z\d])|^\W*upper{_BOUND_TAIL}", re.IGNORECASE)
+P_COLUMN_RE = re.compile(r"^\s*(p|p[_. -]?val(?:ue)?|p>\|[zt]\||pr\(>\|[zt]\|\))\s*$", re.I)
+TEST_HEADER_RE = re.compile(r"(?<![a-z])(?:coef\w*|estimate|beta|se|std[_. ]?err\w*|t|z|diff\w*)(?![a-z])", re.I)
+
+
+def interval_columns(header: List[str]) -> Optional[Tuple[int, int]]:
+    """0-based columns of the table's one lower and one upper bound; None when there is no pair or more than one."""
+    lows = [i for i, h in enumerate(header) if LOW_HEADER_RE.search(h)]
+    highs = [i for i, h in enumerate(header) if HIGH_HEADER_RE.search(h)]
+    return (lows[0], highs[0]) if len(lows) == len(highs) == 1 else None
+
+
+def p_value_column(header: List[str]) -> Optional[int]:
+    """0-based p-value column; a bare `p` counts only beside an estimate or a test statistic, since it can be a proportion."""
+    cols = [i for i, h in enumerate(header) if P_COLUMN_RE.match(h)]
+    if len(cols) != 1 or (header[cols[0]].strip().lower() == "p" and not any(TEST_HEADER_RE.search(h) for h in header)):
+        return None
+    return cols[0]
+
+
 SE_CELL_RE = re.compile(r'^=?"?\(\s*-?\d+(?:\.\d+)?\s*\)"?$')
 
 
@@ -1252,8 +2596,9 @@ def source_interval_hint(resolver: "SourceResolver", ref: str) -> Optional[str]:
         return None
     rows = resolver._rows(loc[0])
     header = rows[0] if rows else []
-    lows = [h for h in header if LOW_HEADER_RE.search(h)]
-    highs = [h for h in header if HIGH_HEADER_RE.search(h)]
+    # a hint for a warning may read loosely ("Lower CI or age 30-49"); `interval_columns` decides significance and may not
+    lows = [h for h in header if LOW_HEADER_RE.search(h) or re.search(r"\blower\b", h, re.IGNORECASE)]
+    highs = [h for h in header if HIGH_HEADER_RE.search(h) or re.search(r"\bupper\b", h, re.IGNORECASE)]
     if lows and highs:
         return f"columns '{lows[0]}' and '{highs[0]}' of {loc[0]}"
     r, c = loc[1], loc[2]
@@ -1348,6 +2693,27 @@ def dangling_card_refs(text: str, known: set) -> List[str]:
 # ==============================================================================
 # Slide spec (G3 / G4)
 # ==============================================================================
+
+def slide_label_texts(slide: Dict[str, Any], deck_lang: str) -> List[str]:
+    """Titles, axis texts, plotted values, table cells and diagram labels of a slide: where its own numbers are read from."""
+    word_jobs = slide.get("word_jobs") or {}
+    table = slide.get("table_spec") or {}
+    own = [str(word_jobs.get(k, "")) for k in ("chart_title", "source_footnote")]
+    own += [str(v) for v in (word_jobs.get("axis_titles") or {}).values()]
+    for p in (slide.get("visual_spec") or {}).get("panels") or []:
+        own += [str(p.get("panel_chart_title", ""))] + [str(c) for c in (p.get("x_axis") or {}).get("categories") or []]
+        own += [str(t.get("label", "")) for t in p.get("threshold_lines") or []]
+        for ser in p.get("series") or []:
+            for dp in ser.get("data_points") or []:
+                own += [str(dp.get(k, "")) for k in ("value", "ci_low", "ci_high", "formatted_label", "category")]
+    own += diagram_texts(slide.get("diagram_spec") or {}, deck_lang)
+    own += [str(table.get("table_title", ""))]
+    own += [str(c.get("header", "")) for c in table.get("columns") or []]
+    own += [str(g.get("label", "")) for g in table.get("column_groups") or []]
+    own += [str(cell.get(k, "")) for row in table_rows(table) for cell in (row.get("cells") or {}).values()
+            for k in ("text", "value", "formatted_label")]
+    return own
+
 
 def audience_facing_strings(slide: Dict[str, Any]) -> List[Tuple[str, str]]:
     """(location, text) pairs that end up visible on the slide."""
@@ -1543,6 +2909,7 @@ HEDGE_RE = re.compile(
     re.IGNORECASE,
 )
 UNIT_HINT_RE = re.compile(r"[%$€£¥₫]|\b(?:pp|percentage points?|points?|per cent|percent|điểm phần trăm)\b", re.IGNORECASE)
+POINTS_UNIT_RE = re.compile(r"\b(?:pp|ppts?|percentage points?|điểm phần trăm|điểm %)(?!\w)", re.IGNORECASE)
 
 
 def ref_file_column(ref: str) -> Optional[Tuple[str, str]]:
@@ -1607,7 +2974,8 @@ def research_panel_issues(
                 if not focal:
                     continue
                 marks = significance_marks(resolver, str(dp.get("source_cell_ref", ""))) if resolver is not None else None
-                not_sig = dp.get("significant") is False or (marks is not None and not marks[0])
+                tested = row_significance(resolver, str(dp.get("source_cell_ref", ""))) if marks is None and p.get("metric_kind") == "model_estimate" else None
+                not_sig = dp.get("significant") is False or (marks is not None and not marks[0]) or (tested is not None and tested[0] in ("weak", "not_significant"))
                 has_interval = dp.get("ci_low") is not None and dp.get("ci_high") is not None
                 spans_zero = has_interval and p.get("metric_kind") == "model_estimate" and dp["ci_low"] <= 0 <= dp["ci_high"]
                 if not (not_sig or spans_zero):
@@ -1667,8 +3035,8 @@ def research_panel_issues(
             # The unit is the parenthetical ("Renter coefficient (log-odds)"), else the head word ("Log-odds relative to …")
             paren = re.findall(r"\(([^)]{2,})\)", axis_title.lower())
             unit_words = paren[:1] or re.findall(r"[\w-]{3,}", axis_title.lower())[:1]
-            if UNIT_HINT_RE.search(labels):
-                pass
+            if UNIT_HINT_RE.search(labels) or (POINTS_UNIT_RE.search(axis_title) and POINTS_UNIT_RE.search(visible_titles)):
+                pass  # "(pp, 95% CIs)" names the unit of a "percentage points" axis (D-143)
             elif axis_title and not any(w in visible_titles for w in unit_words):
                 warns.append(
                     f"{s_id}.{p_id} [G4.2 / D-040]: the value axis is hidden, so its title '{axis_title}' is not drawn; "
@@ -1719,7 +3087,6 @@ SUPERLATIVE_RE = {
     "vi": (re.compile(r"(cao nhất|lớn nhất|nhiều nhất)", re.I), re.compile(r"(thấp nhất|nhỏ nhất|ít nhất)", re.I)),
 }
 CONTRAST_SPLIT_RE = re.compile(r"\s+(?:[−–-]|vs\.?)\s+", re.I)
-P_COLUMN_RE = re.compile(r"^\s*(p|p[_ -]?value|pvalue|p>\|[zt]\|)\s*$", re.I)
 
 
 def row_p_value(resolver: Optional["SourceResolver"], ref: str) -> Optional[float]:
@@ -1733,7 +3100,7 @@ def row_p_value(resolver: Optional["SourceResolver"], ref: str) -> Optional[floa
     rows = resolver._rows(fname)
     if not rows or r < 2 or r > len(rows):
         return None
-    col = next((i for i, h in enumerate(rows[0]) if P_COLUMN_RE.match(h)), None)
+    col = p_value_column(rows[0])
     if col is None or col >= len(rows[r - 1]):
         return None
     return parse_number(rows[r - 1][col])
@@ -1758,6 +3125,65 @@ def word_tokens(text: str) -> set:
 def category_parts(category: str) -> List[str]:
     """'Renter · Greens − Coalition · +12.5' -> ['Renter', 'Greens − Coalition'] (numeric parts dropped)."""
     return [p.strip() for p in re.split(r"\s*[·|]\s*", str(category)) if p.strip() and not re.fullmatch(r"[+−–-]?[\d.,]+\s*%?", p.strip())]
+
+
+def cell_refs(node: Any) -> Iterable[str]:
+    """Every `source_cell_ref` string under a node (charts, tables, tiles, notes)."""
+    if isinstance(node, dict):
+        for k, v in node.items():
+            if k == "source_cell_ref" and isinstance(v, str):
+                yield v
+            else:
+                yield from cell_refs(v)
+    elif isinstance(node, list):
+        for v in node:
+            yield from cell_refs(v)
+
+
+def estimates_left_out_warnings(slides: List[Dict[str, Any]], resolver: Optional["SourceResolver"]) -> List[str]:
+    """D-142: a chart of at least half the estimates of a tested table reads as the whole table, so the significant ones
+    that reach no slide are named and counted in `claim_evidence_contract.estimates_left_out`."""
+    if resolver is None:
+        return []
+    out: List[str] = []
+    on_deck = {c for ref in cell_refs(slides) if (c := single_cell(resolver, ref))}
+    for slide in slides:
+        said = (slide.get("claim_evidence_contract") or {}).get("estimates_left_out")
+        said = said if isinstance(said, dict) else None
+        shown: Dict[Tuple[str, int], set] = {}
+        for p in (slide.get("visual_spec") or {}).get("panels") or []:
+            if p.get("metric_kind") == "model_estimate":
+                for ref in cell_refs(p.get("series")):
+                    if (c := single_cell(resolver, ref)) is not None:
+                        shown.setdefault((c[0], c[2]), set()).add(c[1])
+        left: List[str] = []
+        significant: List[str] = []
+        for (fname, col), here in shown.items():
+            rows = resolver._rows(fname)
+            found = {r: row_significance(resolver, f"{fname}!R{r}C{col}") for r in range(2, len(rows) + 1)}
+            tested = {r: f for r, f in found.items() if f is not None}
+            if said is None and 2 * len(here & set(tested)) < len(tested):
+                continue  # a selection; a slide that states a count is recounted whatever its share (D-143)
+            for r, (verdict, value, _) in tested.items():
+                if (fname, r, col) in on_deck:
+                    continue
+                name = f"{' · '.join(x.strip() for x in rows[r - 1][: col - 1] if x.strip()) or f'R{r}'} {value:+g}"
+                left.append(name)
+                if verdict == "significant":
+                    significant.append(name)
+        where = f"{slide.get('slide_id')}.claim_evidence_contract.estimates_left_out [G4.8 / D-142]"
+        if said is not None and (said.get("count"), said.get("significant")) != (len(left), len(significant)):
+            out.append(
+                f"{where}: records {said.get('count')} left out, {said.get('significant')} of them significant, but the source table has "
+                f"{len(left)} and {len(significant)}; correct it and every text that states the number."
+            )
+        elif said is None and significant:
+            out.append(
+                f"{where}: the chart shows most of its source table, but {len(left)} estimates reach no slide and {len(significant)} of them are "
+                f"significant ({'; '.join(significant[:6])}{'; …' if len(significant) > 6 else ''}). Show them, or record "
+                "`count`, `significant` and `reason` and state the same numbers where the slide or the notes mention the omission."
+            )
+    return out
 
 
 def claim_scope_issues(slides: List[Dict[str, Any]], resolver: Optional["SourceResolver"], deck_lang: str) -> List[str]:
@@ -2377,13 +3803,83 @@ def category_scale_checks(panel: Dict[str, Any], where: str, errors: List[str], 
 ANNOTATION_MAX_PER_PANEL = 2
 
 
+def numbered_mark_checks(slide: Dict[str, Any], s_id: str, panels: List[Dict[str, Any]], deck_lang: str, warnings: List[str]) -> None:
+    """D-127 (PAT-VIS-017): numbered marks pair with numbered text items, resolve to categories, stay at three, sit on a
+    single-series bar chart and never double a PAT-VIS-012 note. Warnings only."""
+    by_id = {str(p.get("panel_id")): p for p in panels}
+    anns = (slide.get("word_jobs") or {}).get("annotations") or []
+    drawn = mark_targets(slide)
+    per_panel: Dict[str, List[Tuple[int, Any]]] = {}
+    for i, ann in enumerate(anns):
+        if "marker" not in ann:
+            continue
+        loc = f"{s_id}.word_jobs.annotations[{i}]"
+        num = marker_number(ann)
+        target = str(ann.get("target_panel_id", ""))
+        panel = by_id.get(target)
+        if num is None or not 1 <= num <= MAX_MARKS_PER_PANEL:
+            warnings.append(f"{loc} [PAT-VIS-017]: `marker` is a number from 1 to {MAX_MARKS_PER_PANEL} (found {ann.get('marker')!r}); no mark is drawn.")
+        if not str(ann.get("text", "")).strip():
+            warnings.append(f"{loc} [PAT-VIS-017]: mark {ann.get('marker')} has no text item; every mark needs the text that explains it.")
+        if panel is None:
+            warnings.append(f"{loc} [PAT-VIS-017]: `target_panel_id` '{target}' is not a panel of this slide; no mark is drawn.")
+            continue
+        per_panel.setdefault(target, []).append((i, ann.get("marker")))
+        issue = mark_support_issue(panel)
+        if issue:
+            warnings.append(
+                f"{loc} [PAT-VIS-017]: numbered marks go on a single-series bar or column chart with no negative value and no "
+                f"threshold line, and {issue}; the number is dropped and the item is an ordinary annotation (PAT-VIS-012)."
+            )
+            continue
+        cats = [str(c) for c in (panel.get("x_axis") or {}).get("categories") or []]
+        anchor = str(ann.get("anchor_data_point", "")).strip()
+        start = find_category(cats, anchor) if anchor not in ("", "-") else None
+        if start is None:
+            warnings.append(f"{loc} [PAT-VIS-017]: mark anchor '{anchor}' is not a category of panel '{target}'; a mark names the bar it points at.")
+            continue
+        end_label = str(ann.get("anchor_end_data_point", "")).strip()
+        if end_label:
+            end = find_category(cats, end_label)
+            if end is None or end <= start:
+                warnings.append(
+                    f"{loc} [PAT-VIS-017]: an outline runs from '{anchor}' to a later category of panel '{target}' ('{end_label}' is not one)."
+                )
+    for target, items in per_panel.items():
+        nums = [m for _, m in items]
+        if len(items) > MAX_MARKS_PER_PANEL:
+            warnings.append(f"{s_id}.{target} [PAT-VIS-017]: {len(items)} numbered marks on one chart; keep at most {MAX_MARKS_PER_PANEL}, each on a different part.")
+        if len(set(map(str, nums))) < len(nums):
+            warnings.append(f"{s_id}.{target} [PAT-VIS-017]: two text items share one mark number ({', '.join(map(str, nums))}); each number pairs one mark with one item.")
+        elif nums != list(range(1, len(nums) + 1)):
+            warnings.append(
+                f"{s_id}.{target} [PAT-VIS-017]: mark numbers run {', '.join(map(str, nums))}; number them 1, 2, 3 in the order the text items appear."
+            )
+        spans = [(d["start"], d["end"] if d["end"] is not None else d["start"]) for d in drawn.values() if d["panel_id"] == target]
+        for k in sorted(i for i, d in drawn.items() if d["panel_id"] == target):
+            d = drawn[k]
+            lo, hi = d["start"], d["end"] if d["end"] is not None else d["start"]
+            if sum(1 for a, b in spans if a <= hi and lo <= b) > 1:
+                warnings.append(f"{s_id}.word_jobs.annotations[{k}] [PAT-VIS-017]: mark {d['number']} overlaps another mark on panel '{target}'; each number points at a different part.")
+    for j, note in note_targets(slide, deck_lang).items():
+        n_lo, n_hi = note["start"], note["end"] if note["end"] is not None else note["start"]
+        for k, d in drawn.items():
+            lo, hi = d["start"], d["end"] if d["end"] is not None else d["start"]
+            if d["panel_id"] == note["panel_id"] and n_lo <= hi and lo <= n_hi:
+                warnings.append(
+                    f"{s_id}.word_jobs.annotations[{j}] [PAT-VIS-017]: a note and mark {d['number']} point at the same bars of panel "
+                    f"'{d['panel_id']}'; give the note's point to the numbered item and drop the note."
+                )
+
+
 def annotation_anchor_checks(slide: Dict[str, Any], s_id: str, panels: List[Dict[str, Any]], warnings: List[str]) -> None:
     """D-073 (PAT-VIS-012): a note that marks a point or span names a real category or series of its panel, and a panel carries at most two."""
     by_id = {str(p.get("panel_id")): p for p in panels}
     marked: Dict[str, int] = {}
+    numbered = mark_targets(slide)  # PAT-VIS-017 marks are checked by numbered_mark_checks
     for i, ann in enumerate((slide.get("word_jobs") or {}).get("annotations") or []):
         anchor = str(ann.get("anchor_data_point", "")).strip()
-        if anchor in ("", "-"):
+        if anchor in ("", "-") or i in numbered:
             continue
         loc = f"{s_id}.word_jobs.annotations[{i}]"
         target = str(ann.get("target_panel_id", ""))
@@ -2536,6 +4032,21 @@ def finish_checks(spec: Dict[str, Any], deck_meta: Dict[str, Any], errors: List[
             "pass may change only `finish` blocks; restore the words, numbers, emphasis and layout, or send the change back "
             "to deck-builder and clear the recorded digest."
         )
+
+
+def category_label_checks(spec: Dict[str, Any], schema_ok: bool, errors: List[str], warnings: List[str]) -> None:
+    """PAT-DSN-005 / D-139: report category labels that do not fit before the build stops on them or hides some."""
+    from pptx_renderer import category_label_issues
+
+    try:
+        issues = category_label_issues(spec)
+    except Exception as exc:  # noqa: BLE001 - a spec with schema errors may not draw; its own errors are already listed
+        if schema_ok:
+            warnings.append(f"Category labels were not checked [PAT-DSN-005 / D-139]: the charts could not be drawn ({type(exc).__name__}: {exc}).")
+        return
+    for level, message in issues:
+        tag = {"axis": "G4.7 / D-143", "labels": "G4.7 / D-144", "table": "PAT-VIS-006 / D-144"}.get(level, "PAT-DSN-005 / D-139")
+        (errors if level == "error" else warnings).append(f"[{tag}] {message}")
 
 
 def panel_finding_checks(
@@ -3615,7 +5126,9 @@ def table_checks(
             if not str(cell.get("formatted_label", "")).strip():
                 errors.append(f"{loc} [D-055]: `formatted_label` is required on number cells (it is what the table shows).")
             ref = str(cell.get("source_cell_ref", "")).strip()
-            if not ref:
+            if not ref and (cell.get("estimate_id") or table.get("sensitivity_for")):
+                pass  # D-128: estimates and driver tables are recomputed from the drivers (estimate_warnings)
+            elif not ref:
                 errors.append(f"{loc} [G4.9 / D-055]: Table cell is missing `source_cell_ref`.")
             elif resolver is not None:
                 count_check(res, "table_cell_source_resolved")
@@ -3866,6 +5379,7 @@ def validate_slide_spec_dict(
     warnings: List[str] = res["warnings"]
 
     # 1. JSON Schema
+    schema_ok = False
     schema_path = first_existing(SCHEMA_CANDIDATES)
     if Draft202012Validator is None:
         errors.append("jsonschema is not installed; schema validation cannot run (pip install -r requirements.txt).")
@@ -3878,6 +5392,7 @@ def validate_slide_spec_dict(
         for err in sorted(validator.iter_errors(spec), key=lambda e: list(e.path)):
             loc = ".".join(str(p) for p in err.path) or "<root>"
             errors.append(f"Schema [{loc}]: {err.message}")
+        schema_ok = not errors
         count_check(res, "unknown_keys")
         unknown_key_warnings(spec, schema_doc, schema_doc.get("$defs") or {}, "", warnings)
 
@@ -3891,6 +5406,10 @@ def validate_slide_spec_dict(
     slide_bg = palette.get("background_hex", "#FFFFFF")
     card_bg = palette.get("panel_highlight_bg_hex", "#F3F4F6")
     callout_bg = accent_cfg.get("shaded_delta_fill_hex", "#FEE6CE")
+
+    from pptx_renderer import key_slide_ids, spotlight_slide_ids
+
+    dark_ids = key_slide_ids(spec) | spotlight_slide_ids(spec)
 
     count_check(res, "palette_lint")
     background_lint(str(slide_bg), warnings)
@@ -3970,6 +5489,10 @@ def validate_slide_spec_dict(
                 f"{s_id} [D-062]: straight quotes in {len(straight)} string(s) ({', '.join(dict.fromkeys(straight[:3]))}"
                 f"{', …' if len(straight) > 3 else ''}); use typographic quotes (“ ” and ’)."
             )
+        for loc, text in audience_facing_strings(slide) + notes_strings:
+            hit = PIPELINE_WORDS_RE.search(text) or (FILE_WORDS_RE.search(text) if loc != "source_footnote" else None)
+            if hit:
+                warnings.append(f"{s_id}.{loc} [G4.15 / D-145]: '{hit.group(0)}' is a word of how the deck was made; say what it means to the audience, or drop it: '{text.strip()[:90]}'.")
         for loc, text in audience_facing_strings(slide):
             count_check(res, "audience_text_jargon")
             for pattern, what in JARGON_PATTERNS:
@@ -3984,6 +5507,7 @@ def validate_slide_spec_dict(
 
         # G4.6 Color Tie substring integrity and WCAG contrast
         tie_targets = [("takeaway_title", tt_text, tt_obj.get("color_tie_spans") or [], slide_bg, True)]
+        own_title_colour = s_id in dark_ids  # D-143: key and spotlight titles take that slide's own accent, checked for the palette
         for ann_idx, ann in enumerate(word_jobs.get("annotations") or []):
             tie_targets.append((f"annotations[{ann_idx}]", str(ann.get("text", "")), ann.get("color_tie_spans") or [], card_bg, False))
         tie_targets.append(("recommendation_callout", rec_callout, rec_obj.get("color_tie_spans") or [], callout_bg, False))
@@ -3996,6 +5520,8 @@ def validate_slide_spec_dict(
                 sub = span.get("substring", "")
                 if sub and sub not in text:
                     errors.append(f"{s_id} [G4.6]: ColorTieSpan substring '{sub}' not found in `{loc}`.")
+                if loc == "takeaway_title" and own_title_colour:
+                    continue
                 ratio = contrast_ratio(span.get("color_hex", ""), bg)
                 count_check(res, "color_tie_contrast")
                 if ratio is None:
@@ -4166,50 +5692,57 @@ def validate_slide_spec_dict(
                     )
 
         # D-049 G3: every other number in the prose traces to the chart, the slide's own labels or inputs/
+        # PAT-TTL-002: a number in the takeaway title is also shown on this slide, not only in inputs/
         if resolver is not None:
             count_check(res, "untraced_numbers")
-            own = [str(word_jobs.get(k, "")) for k in ("chart_title", "source_footnote")]
-            own += [str(v) for v in (word_jobs.get("axis_titles") or {}).values()]
-            for p in (slide.get("visual_spec") or {}).get("panels") or []:
-                own += [str(p.get("panel_chart_title", ""))] + [str(c) for c in (p.get("x_axis") or {}).get("categories") or []]
-                own += [str(t.get("label", "")) for t in p.get("threshold_lines") or []]
-                for ser in p.get("series") or []:
-                    for dp in ser.get("data_points") or []:
-                        own += [str(dp.get(k, "")) for k in ("value", "ci_low", "ci_high", "formatted_label", "category")]
-            table_cells = table_number_cells(slide)
-            own += diagram_texts(slide.get("diagram_spec") or {}, deck_lang)
-            own += [str((slide.get("table_spec") or {}).get("table_title", ""))]
-            own += [str(c.get("header", "")) for c in (slide.get("table_spec") or {}).get("columns") or []]
-            own += [str(g.get("label", "")) for g in (slide.get("table_spec") or {}).get("column_groups") or []]
-            own += [str(cell.get(k, "")) for row in table_rows(slide.get("table_spec") or {}) for cell in (row.get("cells") or {}).values()
-                    for k in ("text", "value", "formatted_label")]
-            plotted = [float(dp["value"]) for p in (slide.get("visual_spec") or {}).get("panels") or [] for ser in p.get("series") or []
-                       for dp in ser.get("data_points") or [] if isinstance(dp.get("value"), (int, float))]
-            plotted += [float(c["value"]) for c in table_cells]
-            from pptx_renderer import waterfall_model  # D-067: the derived net bar and the running levels are shown numbers too
-            plotted += [b["value"] for p in (slide.get("visual_spec") or {}).get("panels") or [] if p.get("chart_family") == "waterfall_chart"
-                        for b in waterfall_model(p) if b["kind"] == "total"]
-            pool = sorted(set(input_numbers(resolver.inputs_dir))
-                          | {v for t in own for tok in NUM_TOKEN_RE.findall(t) for v in number_readings(tok)}
-                          | {abs(c) for c in quantity_candidates(plotted, [], "percent")}
-                          | {abs(a / b) for a in plotted for b in plotted if b and a != b} if plotted else
-                          set(input_numbers(resolver.inputs_dir)) | {v for t in own for tok in NUM_TOKEN_RE.findall(t) for v in number_readings(tok)})
-            prose = [("takeaway_title", tt_text), ("recommendation_callout", rec_callout), ("recommendation_line", rec_line), ("reading_note", str(word_jobs.get("reading_note", "")))]
-            prose += [(f"annotations[{i}]", str(a.get("text", ""))) for i, a in enumerate(word_jobs.get("annotations") or [])]
-            prose += [(f"speaker_notes[{i}]", str(st.get("speaker_notes", ""))) for i, st in enumerate((slide.get("progressive_reveal") or {}).get("reveal_steps") or [])]
-            for loc, text in prose:
-                missing = untraced_numbers(text, deck_lang, pool, skip_percent=bool(plotted))
-                if missing:
-                    warnings.append(
-                        f"{s_id}.{loc} [G4.9 / PRIN-AI-003 / D-049]: {', '.join(missing[:4])} match no plotted value, no label on this slide "
-                        f"and no number in inputs/; trace it or remove it: '{text.strip()[:90]}'."
-                    )
+        own = slide_label_texts(slide, deck_lang)
+        table_cells = table_number_cells(slide)
+        plotted = [float(dp["value"]) for p in (slide.get("visual_spec") or {}).get("panels") or [] for ser in p.get("series") or []
+                   for dp in ser.get("data_points") or [] if isinstance(dp.get("value"), (int, float))]
+        plotted += [float(c["value"]) for c in table_cells]
+        from pptx_renderer import waterfall_model  # D-067: the derived net bar and the running levels are shown numbers too
+        plotted += [b["value"] for p in (slide.get("visual_spec") or {}).get("panels") or [] if p.get("chart_family") == "waterfall_chart"
+                    for b in waterfall_model(p) if b["kind"] == "total"]
+        shown_pool = {v for t in own for tok in NUM_TOKEN_RE.findall(t) for v in number_readings(tok)}
+        if plotted:
+            shown_pool |= {abs(c) for c in quantity_candidates(plotted, [], "percent")} | {abs(a / b) for a in plotted for b in plotted if b and a != b}
+        inputs_pool = set(input_numbers(resolver.inputs_dir)) if resolver is not None else set()
+        pool = sorted(shown_pool | inputs_pool)
+        prose = [("takeaway_title", tt_text), ("recommendation_callout", rec_callout), ("recommendation_line", rec_line), ("reading_note", str(word_jobs.get("reading_note", "")))]
+        prose += [(f"annotations[{i}]", str(a.get("text", ""))) for i, a in enumerate(word_jobs.get("annotations") or [])]
+        prose += [(f"speaker_notes[{i}]", str(st.get("speaker_notes", ""))) for i, st in enumerate((slide.get("progressive_reveal") or {}).get("reveal_steps") or [])]
+        # The title may also rest on a number a card, tile, caption or quote on this slide shows (PAT-TTL-002 "basis card")
+        card_texts = [txt for loc, txt in audience_facing_strings(slide) if loc != "takeaway_title"]
+        card_texts += [f"{ip.get('panel_title', '')} {ip.get('caption', '')}" for ip in slide.get("image_panels") or []]
+        card_texts += [str(q.get("text", "")) for q in slide.get("quotes") or []]
+        shown_sorted = sorted(shown_pool | {v for t in card_texts for tok in NUM_TOKEN_RE.findall(t) for v in number_readings(tok)})
+        count_check(res, "title_numbers_shown")
+        off_slide = [n for n in untraced_numbers(tt_text, deck_lang, shown_sorted, skip_percent=bool(plotted))
+                     if n not in untraced_numbers(tt_text, deck_lang, pool, skip_percent=bool(plotted))]
+        if off_slide:
+            warnings.append(
+                f"{s_id}.takeaway_title [G4.8 / PAT-TTL-002]: {', '.join(off_slide[:4])} is in inputs/ but not on this slide; "
+                f"show it as a value, label or table cell, or take it out of the title: '{tt_text[:90]}'."
+            )
+        # PAT-TTL-002: the accent and any count word in the title match the slide; units read as words in sentences
+        count_check(res, "title_accent_and_count")
+        warnings.extend(title_claim_warnings(slide, deck_lang, sorted(shown_pool)))
+        count_check(res, "unit_wording")
+        warnings.extend(unit_wording_warnings(prose, deck_lang, percent_slide(slide), s_id))
+        for loc, text in prose if resolver is not None else []:
+            missing = untraced_numbers(text, deck_lang, pool, skip_percent=bool(plotted))
+            if missing:
+                warnings.append(
+                    f"{s_id}.{loc} [G4.9 / PRIN-AI-003 / D-049]: {', '.join(missing[:4])} match no plotted value, no label on this slide "
+                    f"and no number in inputs/; trace it or remove it: '{text.strip()[:90]}'."
+                )
 
         # D-043 / Q1: shares and percentages in words must match a number plotted on this slide
         slide_points = [dp for p in (slide.get("visual_spec") or {}).get("panels") or [] for ser in p.get("series") or [] for dp in ser.get("data_points") or []]
         slide_points += table_number_cells(slide)
         slide_values = [float(dp["value"]) for dp in slide_points if isinstance(dp.get("value"), (int, float))]
         label_nums = [n[0] for dp in slide_points if (n := label_number(str(dp.get("formatted_label", "")), deck_lang)) is not None]
+        cited: Optional[List[float]] = None  # the numbers of the slide's source tables, read only when needed
         if slide_values:
             count_check(res, "stated_quantities")
             quantity_targets = [("takeaway_title", tt_text), ("recommendation_callout", rec_callout), ("recommendation_line", rec_line)]
@@ -4223,7 +5756,9 @@ def validate_slide_spec_dict(
             for loc, text in quantity_targets:
                 for phrase, q, kind in stated_quantities(text, deck_lang):
                     tol = quantity_mismatch(phrase, q, kind, slide_values, label_nums)
-                    if tol is not None:
+                    if tol is not None and cited is None:
+                        cited = cited_table_numbers(slide, resolver)
+                    if tol is not None and not in_cited_table(phrase, cited, deck_lang):
                         shown = ", ".join(str(dp.get("formatted_label") or dp.get("value")) for dp in slide_points[:6])
                         warnings.append(
                             f"{s_id}.{loc} [G4.8 / G4.9 / D-043]: '{phrase}' states about {q:g}%, but no number plotted on this slide "
@@ -4306,6 +5841,8 @@ def validate_slide_spec_dict(
 
             count_check(res, "annotation_anchor")
             annotation_anchor_checks(slide, s_id, panels, warnings)
+            count_check(res, "numbered_marks")
+            numbered_mark_checks(slide, s_id, panels, deck_lang, warnings)
             count_check(res, "panel_finding")
             panel_finding_checks(slide, s_id, layout_type, panels, deck_lang, delivery_mode, errors, warnings)
             for p in panels:
@@ -4412,7 +5949,9 @@ def validate_slide_spec_dict(
                     for dp in ser.get("data_points") or []:
                         where = f"{s_id}.{p_id}.{s_name}[{dp.get('category')}]"
                         ref = str(dp.get("source_cell_ref", "")).strip()
-                        if not ref:
+                        if not ref and dp.get("estimate_id"):
+                            pass  # D-128: an estimate is traced through its drivers (estimate_warnings)
+                        elif not ref:
                             errors.append(f"{where} [G4.9]: Data point is missing `source_cell_ref`.")
                         elif resolver is not None:
                             count_check(res, "data_point_source_resolved")
@@ -4555,7 +6094,7 @@ def validate_slide_spec_dict(
                     claim = " although rendered_png_qa.zero_text_overlap_or_clipping says true" if qa.get("zero_text_overlap_or_clipping") is True else ""
                     errors.append(
                         f"{slide.get('slide_id')} [G4.10 / D-113]: PowerPoint measured clipped or overlapping text{claim}: "
-                        + " ".join(m for m in messages.get(n, []) if "[TB1" in m or "[TB2" in m or "[TB3" in m)
+                        + " ".join(m for m in messages.get(n, []) if "[TB1" in m or "[TB2" in m or "[TB3" in m or "[TB6" in m)
                     )
     human = g4.get("human_g4") or {}
     if human.get("decision") in ("accepted", "changes_requested"):
@@ -4641,6 +6180,27 @@ def validate_slide_spec_dict(
             "add them or change the disposition."
         )
 
+    # D-130 / PAT-STR-005: the audit's placed findings reach the slides
+    if objective == "decision" and isinstance(story.get("decision_audit"), dict):
+        count_check(res, "audit_on_slides")
+        warnings.extend(audit_on_slides_warnings(story["decision_audit"], main_slides, [s for s in slides if s not in main_slides], deck_lang))
+
+    # D-131 / PRIN-AI-005: the slides keep the source's numbers and hedges, unit by unit
+    if brief.get("entry") == "compile":
+        count_check(res, "compile_fidelity")
+        warnings.extend(compile_fidelity_warnings(brief, story, slides, deck_lang))
+        count_check(res, "compile_figures")
+        warnings.extend(compile_figure_warnings(brief, story, slides))
+        from source_trace import final_word_warnings
+
+        count_check(res, "final_words")
+        warnings.extend(final_word_warnings(brief, story, slides, deck_lang, workspace))
+
+    # D-138: the build keeps the titles and exhibits the owner approved at G3
+    if story.get("checkpoint_g3_status") == "approved" and workspace is not None:
+        count_check(res, "approved_plan")
+        warnings.extend(plan_drift_warnings(parse_markdown_frontmatter(workspace / "artifacts" / "storyline.md")[1], slides))
+
     # D-043 / Q3: estimates on the log-odds scale while the inputs hold marginal effects or predicted probabilities
     if workspace is not None and (workspace / "inputs").is_dir():
         logit_panels = []
@@ -4662,6 +6222,8 @@ def validate_slide_spec_dict(
                 )
     count_check(res, "claim_scope")
     warnings.extend(claim_scope_issues(slides, resolver, deck_lang))
+    count_check(res, "estimates_left_out")
+    warnings.extend(estimates_left_out_warnings(slides, resolver))
 
     # D-040 / P7: a findings-first close cites the evidence behind each implication
     if objective == "shared_understanding" and main_slides:
@@ -4684,6 +6246,21 @@ def validate_slide_spec_dict(
                 )
                 break
         seen_titles.append((str(slide.get("slide_id")), words))
+
+    # PAT-TTL-002: one title grammar, not one template
+    count_check(res, "title_shape_variety")
+    warnings.extend(title_shape_warnings(
+        [(f"{s.get('slide_id')}.takeaway_title", str(((s.get("word_jobs") or {}).get("takeaway_title") or {}).get("text", ""))) for s in main_slides],
+        deck_lang, "G4.8"))
+
+    # PAT-DSN-009: vary the conclusion device and the layout, never the chart form
+    count_check(res, "deck_variety")
+    warnings.extend(deck_variety_warnings(main_slides))
+
+    # PAT-VIS-016 (D-128): estimates recompute, show their basis and carry a driver table
+    if spec.get("estimates"):
+        count_check(res, "estimates")
+        warnings.extend(estimate_warnings(spec, resolver))
 
     # PAT-STR-003: close the main deck on the decision, never on a courtesy slide
     count_check(res, "decision_summary_close")
@@ -4708,6 +6285,8 @@ def validate_slide_spec_dict(
     title_slide_checks(deck_meta, deck_lang, errors, warnings)
     count_check(res, "finish")
     finish_checks(spec, deck_meta, errors, warnings)
+    count_check(res, "category_label_fit")
+    category_label_checks(spec, schema_ok, errors, warnings)
     count_check(res, "footer_label")
     label = str(deck_meta.get("footer_label") or "").strip()
     if label:  # D-075: a short deck name before the slide number
@@ -4812,7 +6391,11 @@ def main() -> int:
     if args.stamp_approval:
         if not args.gate or not args.approved_by:
             parser.error("--stamp-approval requires --gate and --approved-by.")
-        digest = stamp_approval(args.stamp_approval, args.gate, args.approved_by)
+        try:
+            digest = stamp_approval(args.stamp_approval, args.gate, args.approved_by)
+        except ValueError as exc:
+            print(f"[ERROR] {exc}")
+            return 1
         print(f"[OK] Stamped {args.gate} approval by '{args.approved_by}' on {args.stamp_approval} (content_sha256={digest[:12]}…)")
         return 0
 

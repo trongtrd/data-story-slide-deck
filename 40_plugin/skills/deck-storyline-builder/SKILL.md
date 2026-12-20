@@ -37,9 +37,27 @@ evidence_ledger:
 
 - Cover every estimate you will plot, not only those the titles use: the validator warns when a plotted model estimate has no entry. For each research question list every predictor family it names (e.g. tenure, income, party, trust), including families whose estimates are all null.
 - Report each non-significant key variable on a slide or in the notes; no title may imply the opposite (e.g. "target by tenure" when tenure is not associated with the outcome).
-- The validator checks each cell's stars and sign against the entry. Titles and the Big Idea may not contradict the ledger; a comparison between estimates ("A divides more than B") needs a test or the same model and scale.
+- The validator checks each cell's sign and its stars, or the p-value or interval in its row, against the entry. A level (a share, a mean) is `not_tested`: its interval excludes zero without proving a difference. Titles and the Big Idea may not contradict the ledger; a comparison between estimates ("A divides more than B") needs a test or the same model and scale.
 - Observational or descriptive designs: titles state associations ("is higher among", "is associated with"), never causes. Mark a claim `descriptive_only` when the design cannot carry more, `conflicted` when sources or estimands disagree (name it in a reading note or appendix), and `excluded` when it cannot be traced (keep it off main slides).
 - Take every number from the table that measures it and check what the column means before citing it: a missing-data share (`pct_miss`) is not a prevalence. A share in words ("two-fifths") must match the plotted value.
+
+## Step 1c: Estimates the deck computes (`PAT-VIS-016`, `D-128`)
+
+When the storyline rests on a number the deck computes rather than reads from a source (a projection, a sizing, a saving), list each one with its formula and drivers, and ask the owner to confirm each driver's value and its low-high range in one round (multiple choice, recommended values with their basis). An estimate is never stated as a measured fact; `deck-builder` records it in `estimates[]`.
+
+## Step 1d: A finished analysis keeps its meaning (`PRIN-AI-005`, `D-131`)
+
+When the brief has `entry: compile`, restructure and shorten freely, but do not change what is claimed:
+
+- **`unit_map[]`:** one entry per decision unit the deck shows (`unit`, `slides`). Every critical unit needs one; leaving it out needs `omitted: true`, a `reason` and the owner's consent (`owner_approved: true`). Two units may share a slide.
+- **Numbers, ranking, conditions, hedges:** keep the source's figures ("around half", not "half"), the order it ranks options in, its strength of wording and its people ("respondents", not "voters"). A condition travels with the answer ("while the price stays below …"), and a hedge ("may", "in most regions"; VI "có thể", "chưa rõ") stays in the title that states the claim.
+- **`claim_checks[]` (`D-145`):** `deckctl.py trace` lists every critical sentence that compares, recommendations included. For each, quote the `claim`, cite in `rows` the table rows it speaks for, and give a `verdict`: `supported`, `weak` (a row not significant, gaps that overlap), `contradicted` or `no_table`. Take weak and contradicted ones to the owner with the numbers, then log a correction or their words in `owner_decision`; until then carry the claim as written. `stamp` refuses G2 while one is open. A variable the table lacks is "not reported", never "not significant".
+- **`corrections[]`:** only where the source contradicts its own evidence. Log `location`, `old`, `new`, `evidence` and every slide in `affected_slides`, and show the owner at G2; never correct silently.
+  - **Where a correction ends:** it fixes what the source's own table contradicts (a sentence says 1.5 where its table gives 4.4 - 3.2 = 1.2). Another possible reading of the table is not a correction: keep the source's wording.
+- **Metric:** show the measure the source states its result in (average marginal effects, percentage points, predicted probabilities). Plotting another measure (log-odds for AMEs) changes what the audience reads: ask the owner first, and say it in the `reading_note`.
+- **The source's voice:** the deck states the source's conclusions as its own ("Ideology is the larger divider"), the way the owner would say them. Reported speech in a title ("The study identifies …") only when the owner asks, for example for someone else's work.
+- **A caveat section:** a source's limitation or methods section is not a finding. Put the one caveat a slide needs in that slide's `reading_note` (`D-058`), the rest in speaker notes, and the design facts (data, sample, model) as plain text on an appendix slide, never in a "What this means" box.
+- **Decision audit (Step 3b):** fill it from the source's own alternatives, sensitivities and gates. What the source does not cover is an `open_question`, not a finding, and an audit result that goes against the answer goes to the owner, not into a title.
 
 ## Step 2: Prune analyst-process material (`G2.1`, `PRIN-STR-002`)
 
@@ -64,6 +82,19 @@ Order the surviving insights around the audience's tension:
    - With mapped skeptics, a summary is opt-in and states only the question, the scope and the action. The verdict on the status quo still lands in Falling Action.
 6. **Resolution (1, `PAT-STR-003`, `PRIN-CTX-003`):** with `objective: shared_understanding`, close on what the findings mean, each implication citing its `evidence_slides` (`D-040`); the title states the conclusion, not the meeting procedure ("use this for the next discussion" belongs in notes). Otherwise close on the single `primary_action` with next steps and at most three evidence points already shown. It stays on screen during Q&A and is the last main-deck slide: never a courtesy closer ("Thank you", "Questions?", "Cảm ơn"); appendix slides come after it.
 
+## Step 3b: Decision audit (`objective: decision`, `PAT-STR-005`, `D-121`, `D-129`)
+
+Before G2, test the recommendation the storyline carries, with the numbers already in `inputs/` (skip for `shared_understanding`). Record it as `decision_audit` in the storyline frontmatter (template in the schema):
+
+- **`constraints[]`:** every binding constraint (budget, capacity, rule, deadline) and known cost (`kind: constraint | cost`), with its `effect` on the headline number recomputed; `[]` when there are none.
+- **`strongest_alternative`:** the option a sceptic in the room would propose, tested with the same numbers. When the brief maps skeptics, it is the mapped skeptic's option, and its answer slide is a `skeptic_objection_slides[]` entry. With `resistance_assessment: none_identified` the audit still runs, but its findings go to the appendix or are dropped to the speaker notes, never to defensive slides (`D-035`).
+- **`flip_point`:** the `input` the answer is most sensitive to and the `value` at which the recommendation stops being best; if the inputs cannot give it, set `open_question: true` and say so.
+- **`range`:** the headline as `low`, `base` and `high`. Titles state the base; a title that states the low or high case says so ("high case", "up to"; VI "kịch bản cao", "tối đa").
+- **`gates[]`:** two to five, from the flip point and the main risks, each with `metric`, `threshold`, `when` and `response`. They go to the appendix (`gates_placement: appendix`); offer the closing slide as the alternative, and only on the owner's choice set `gates_placement: closing`, `owner_choice: true` and `placement: main` on each gate (step cards under the primary action, `PAT-STR-003`).
+- **Placement and tracing:** every finding has `placement: main | appendix | drop` (`drop` with a `drop_reason`). Every number has a `source_cell_ref`, a `basis` (one line of arithmetic from traced inputs; `deck-builder` turns it into an `estimates[]` entry) or `open_question: true`. A constraint, cost or alternative the inputs do not support is a question to the owner, never an invented number (`PRIN-AI-003`).
+
+At G2, present each finding as a multiple-choice question with a recommended placement and a one-line reason (`D-009`). The validator warns on a missing audit, an unplaced or untraced finding, incomplete gates and a title that states the low or high case as the base. Plan a slide for every finding placed `main` or `appendix` (gates: one appendix table), because G4 checks that each one reaches a slide (`D-130`); an `open_question` is settled with the owner here and needs no slide.
+
 ## Step 4: Two-pass takeaway titles (`G2.5`, `G2.6`, `PRIN-TTL-001`, `PAT-TTL-001`)
 
 For every slide:
@@ -75,6 +106,8 @@ For every slide:
 ## Step 5: Horizontal Logic (`G2.4`, `PRIN-STR-004`)
 
 Put only the numbered Pass 2 titles in Section 3 and read them as one paragraph: each must follow from the last without the slide body, and together they must prove the Big Idea and lead to the action or conclusion. Fix any gap in the titles or order before saving.
+
+**One grammar, not one template (`PAT-TTL-002`):** most titles are one clause that states the finding. A connector shape (", so", colon, dash, "while", ", but"; VI "nên", "do đó", "vì vậy", hai chấm, gạch ngang, "trong khi", "nhưng") never runs three titles in a row, and with eight or more titles none carries more than a quarter of them; the validator warns on both.
 
 **Sections (`D-075`):** when the deck has an executive summary or section dividers, list `sections[]` (`number`, `claim`, `slides`).
 - Each main-deck slide except the summary and the dividers belongs to exactly one section.
@@ -90,10 +123,13 @@ Put only the numbered Pass 2 titles in Section 3 and read them as one paragraph:
 - **G2.4** Section 3 readout tells the whole story.
 - **G2.5** no topic labels or chart narration.
 - **G2.6** both passes recorded; Sentence case, active verb, within the ceiling.
+- **Decision audit** (`objective: decision`): `decision_audit` complete, every finding placed and traced, gates in the appendix unless the owner chose the closing slide, titles within the base case.
+
+- **Finished analysis** (`entry: compile`): every critical unit mapped or left out with the owner's consent; every correction logged with its evidence and slides.
 
 ## Gate G2 sign-off
 
-Show the Horizontal Logic readout and the two-pass storyboard matrix (link `artifacts/storyline.md`), plus the orchestrator's "claims to check" digest. Ask up to 4 Frontier Questions with recommended answers only for a real choice (consolidation, skeptic framing). **Only after the user explicitly approves in chat**, set `checkpoint_g2_status: approved` and stamp (`D-021`) — never stamp on their behalf:
+With `entry: compile`, also show the unit map (each critical unit beside the title that carries it) and the corrections, and ask the owner to confirm both. Show the Horizontal Logic readout and the two-pass storyboard matrix (link `artifacts/storyline.md`), plus the orchestrator's "claims to check" digest. Ask up to 4 Frontier Questions with recommended answers only for a real choice (consolidation, skeptic framing, decision-audit placements and the gates' slide). **Only after the user explicitly approves in chat**, set `checkpoint_g2_status: approved` and stamp (`D-021`) — never stamp on their behalf:
 
 ```bash
 python "${CLAUDE_PLUGIN_ROOT}/scripts/deckctl.py" stamp --artifact <user-deck-workspace>/artifacts/storyline.md --gate G2 --approved-by "<user name or role>"

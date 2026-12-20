@@ -52,7 +52,7 @@ slides:
       color_tie_spans:
       - substring: one monthly rotation
         color_hex: '#D95F02'
-        linked_series_or_category: focal series
+        linked_series_or_category: Monthly rotation
     no_triple_headline_repetition_verified: true
     chart_title: How nurses are assigned across Northvale’s units since January 2024
     direct_labels_mode: none_statement_slide
@@ -90,7 +90,7 @@ slides:
       color_tie_spans:
       - substring: see more patients
         color_hex: '#D95F02'
-        linked_series_or_category: focal series
+        linked_series_or_category: Fixed team (pilot clinics)
     no_triple_headline_repetition_verified: true
     chart_title: Patients seen per nurse shift in outpatient clinics, 2025
     direct_labels_mode: bar_values
@@ -101,7 +101,7 @@ slides:
       color_tie_spans:
       - substring: 18.6 patients per nurse shift
         color_hex: '#A74A02'
-        linked_series_or_category: focal series
+        linked_series_or_category: Fixed team (pilot clinics)
         bold: true
     recommendation_callout:
       text: Keep outpatient nurses on stable home teams.
@@ -187,7 +187,7 @@ slides:
       color_tie_spans:
       - substring: new-graduate nurses
         color_hex: '#D95F02'
-        linked_series_or_category: focal series
+        linked_series_or_category: New graduate
     no_triple_headline_repetition_verified: true
     chart_title: Mean competency score (1–5) by unit and tenure, 2023 (before rotation) vs. 2025
     direct_labels_mode: series_endpoints
@@ -198,7 +198,7 @@ slides:
       color_tie_spans:
       - substring: Critical Care (3.9 to 3.2)
         color_hex: '#A74A02'
-        linked_series_or_category: focal series
+        linked_series_or_category: New graduate
         bold: true
     recommendation_callout:
       text: Give new graduates a stable home unit for their first two years.
@@ -475,7 +475,7 @@ slides:
       color_tie_spans:
       - substring: nearly doubled in Critical Care
         color_hex: '#D95F02'
-        linked_series_or_category: focal series
+        linked_series_or_category: New graduate
     no_triple_headline_repetition_verified: true
     chart_title: First-year turnover (%) by unit and tenure, 2023 (before rotation) vs. 2025
     direct_labels_mode: series_endpoints
@@ -486,7 +486,7 @@ slides:
       color_tie_spans:
       - substring: 14% to 27%
         color_hex: '#A74A02'
-        linked_series_or_category: focal series
+        linked_series_or_category: New graduate
         bold: true
     recommendation_callout:
       text: Treat new-graduate retention as the first savings lever.
@@ -738,7 +738,7 @@ slides:
       color_tie_spans:
       - substring: about $4.3M a year
         color_hex: '#D95F02'
-        linked_series_or_category: focal series
+        linked_series_or_category: Unit-based staffing (modeled)
     no_triple_headline_repetition_verified: true
     chart_title: Modeled annual savings from unit-based staffing ($M)
     direct_labels_mode: bar_values
@@ -749,7 +749,7 @@ slides:
       color_tie_spans:
       - substring: fewer agency nurses
         color_hex: '#A74A02'
-        linked_series_or_category: focal series
+        linked_series_or_category: Agency spend avoided
         bold: true
     recommendation_callout:
       text: Book the agency savings in the FY2026 nursing budget.
@@ -822,6 +822,8 @@ slides:
       rendered_image_path: renders/slide_05.png
       zero_text_overlap_or_clipping: true
       compound_word_linebreak_safe: true
+    audit_refs:
+    - range
 - slide_id: slide_06
   slide_number: 6
   arc_stage: falling_action
@@ -840,18 +842,18 @@ slides:
       color_tie_spans:
       - substring: holds steady
         color_hex: '#D95F02'
-        linked_series_or_category: focal series
+        linked_series_or_category: Emergency
     no_triple_headline_repetition_verified: true
     chart_title: Open weekend shifts per month, current rotation vs. modeled unit-based staffing
     direct_labels_mode: bar_values
     annotations:
-    - text: Open weekend shifts stay flat or fall by one in every unit; Emergency stays the hardest to fill.
+    - text: Open weekend shifts fall from 17 to 15 a month in total; Emergency stays the hardest to fill.
       target_panel_id: panel_weekend
       anchor_data_point: Emergency
       color_tie_spans:
-      - substring: stay flat
+      - substring: fall from 17 to 15
         color_hex: '#A74A02'
-        linked_series_or_category: focal series
+        linked_series_or_category: Emergency
         bold: true
     recommendation_callout:
       text: Keep the weekend float pool for Emergency only.
@@ -949,6 +951,8 @@ slides:
       rendered_image_path: renders/slide_06.png
       zero_text_overlap_or_clipping: true
       compound_word_linebreak_safe: true
+    audit_refs:
+    - constraints[0]
 - slide_id: slide_07
   slide_number: 7
   arc_stage: resolution
@@ -967,7 +971,7 @@ slides:
       color_tie_spans:
       - substring: Approve unit-based staffing
         color_hex: '#D95F02'
-        linked_series_or_category: focal series
+        linked_series_or_category: Unit-based staffing
     no_triple_headline_repetition_verified: true
     chart_title: Decision requested and first three steps
     direct_labels_mode: none_statement_slide
@@ -997,6 +1001,85 @@ slides:
       rendered_image_path: renders/slide_07.png
       zero_text_overlap_or_clipping: true
       compound_word_linebreak_safe: true
+appendix_slides:
+- slide_id: slide_08
+  slide_number: 8
+  arc_stage: appendix
+  analytical_question: How will we know the change is working?
+  target_stakeholder: Tomás Reyes (CFO)
+  layout_spec:
+    layout_type: data_table
+    upper_left_z_anchor: true
+    grid_alignment_verified: true
+  word_jobs:
+    takeaway_title:
+      text: Two checks within a year show whether the new staffing works.
+      token_count: 11
+      sentence_case_verified: true
+      active_verb_verified: true
+      color_tie_spans:
+      - substring: Two checks
+        color_hex: '#D95F02'
+        linked_series_or_category: decision checks
+    no_triple_headline_repetition_verified: true
+    direct_labels_mode: none_statement_slide
+    annotations: []
+    source_footnote: 'Source: Northvale HR records and savings model, FY2026.'
+  audience_need: The CFO needs to know when the roll-out would pause before approving it.
+  table_spec:
+    g3_tradeoff_record:
+      selected_option_summary: Table of the two checks with threshold, date and response
+      shows: What is checked, when and what happens next.
+      obscures: How likely each threshold is to be crossed.
+      rejected_alternatives:
+      - Bulleted list
+    table_title: Checks on unit-based staffing
+    columns:
+    - col_id: check
+      header: Check
+      kind: text
+    - col_id: act_if
+      header: Act if
+      kind: text
+    - col_id: when
+      header: When
+      kind: text
+    - col_id: response
+      header: Response
+      kind: text
+    rows:
+    - row_id: r_gate_1
+      cells:
+        check:
+          text: New-graduate turnover in Critical Care
+        act_if:
+          text: Still above 14%
+        when:
+          text: After twelve months
+        response:
+          text: Review unit-based staffing in Critical Care
+    - row_id: r_gate_2
+      cells:
+        check:
+          text: Agency spend avoided
+        act_if:
+          text: Under $1.3M a year
+        when:
+          text: After six months
+        response:
+          text: Pause the roll-out to the remaining units
+  claim_evidence_contract:
+    claimed_construct_in_title: checks on turnover and agency spend
+    plotted_metric_on_chart: Threshold, date and response per check
+    strict_claim_match_verified: true
+    numeric_source_traceability_verified: true
+    rendered_png_qa:
+      rendered_image_path: renders/slide_08.png
+      zero_text_overlap_or_clipping: true
+      compound_word_linebreak_safe: true
+    audit_refs:
+    - gates[0]
+    - gates[1]
 g4_review_audit:
   status: agent_review_complete
   human_g4:

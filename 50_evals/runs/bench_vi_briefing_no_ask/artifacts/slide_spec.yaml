@@ -52,7 +52,7 @@ slides:
       color_tie_spans:
       - substring: đứng yên năm 2027
         color_hex: '#2B5C8F'
-        linked_series_or_category: focal series
+        linked_series_or_category: Kế hoạch sản xuất năm 2027
     no_triple_headline_repetition_verified: true
     direct_labels_mode: none_statement_slide
     annotations: []
@@ -100,16 +100,26 @@ slides:
       color_tie_spans:
       - substring: Giá phân bón
         color_hex: '#2B5C8F'
-        linked_series_or_category: focal series
+        linked_series_or_category: Giá phân bón tăng
       - substring: giá bán
         color_hex: '#4787C7'
-        linked_series_or_category: focal series
+        linked_series_or_category: Giá bán nông sản giảm
     no_triple_headline_repetition_verified: true
     chart_title: Hợp tác xã chọn mỗi khó khăn trong hai khó khăn lớn nhất, năm 2026 (%)
     direct_labels_mode: bar_values
-    annotations: []
+    annotations:
+    - text: Giá phân bón tăng là khó khăn được nêu nhiều nhất, ở 64,2% hợp tác xã.
+      target_panel_id: panel_difficulties
+      anchor_data_point: Giá phân bón tăng
+      marker: 1
+      color_tie_spans: []
+    - text: Giá bán nông sản giảm đứng thứ hai, ở 47,5% hợp tác xã.
+      target_panel_id: panel_difficulties
+      anchor_data_point: Giá bán nông sản giảm
+      marker: 2
+      color_tie_spans: []
     recommendation_callout:
-      text: Chi phí đầu vào và giá đầu ra nên được bàn cùng nhau trong phần thảo luận.
+      text: Chi phí đầu vào và giá đầu ra cùng ép biên lợi nhuận và gắn liền với nhau.
       distinct_from_takeaway_title: true
       color_tie_spans: []
       kind: implication
@@ -222,7 +232,7 @@ slides:
       color_tie_spans:
       - substring: Hợp tác xã nhỏ
         color_hex: '#2B5C8F'
-        linked_series_or_category: focal series
+        linked_series_or_category: Dưới 20 thành viên
     no_triple_headline_repetition_verified: true
     chart_title: Hợp tác xã báo giảm doanh thu theo số thành viên, năm 2026 (%)
     direct_labels_mode: bar_values
@@ -323,7 +333,7 @@ slides:
       color_tie_spans:
       - substring: giữ nguyên kế hoạch
         color_hex: '#2B5C8F'
-        linked_series_or_category: focal series
+        linked_series_or_category: Giữ nguyên
     no_triple_headline_repetition_verified: true
     chart_title: Kế hoạch sản xuất năm 2027 của hợp tác xã (%)
     direct_labels_mode: bar_values
@@ -430,7 +440,7 @@ slides:
       color_tie_spans:
       - substring: sức ép kép
         color_hex: '#2B5C8F'
-        linked_series_or_category: focal series
+        linked_series_or_category: Sức ép kép
     no_triple_headline_repetition_verified: true
     chart_title: Ba điểm chính của khảo sát hội viên năm 2026
     direct_labels_mode: none_statement_slide
@@ -456,6 +466,10 @@ slides:
         linked_series_or_category: decision
         bold: true
       kind: implication
+      evidence_slides:
+      - 2
+      - 3
+      - 4
     source_footnote: 'Nguồn: Khảo sát hội viên Sông Xanh năm 2026; nhắc lại số liệu từ slide 2–4.'
   claim_evidence_contract:
     claimed_construct_in_title: sức ép kép và kế hoạch thận trọng
@@ -485,7 +499,7 @@ appendix_slides:
       color_tie_spans:
       - substring: khả quan hơn
         color_hex: '#2B5C8F'
-        linked_series_or_category: focal series
+        linked_series_or_category: Tốt hơn
     no_triple_headline_repetition_verified: true
     chart_title: Kỳ vọng năm 2027 so với năm 2026, theo số thành viên (% hợp tác xã)
     direct_labels_mode: bar_values

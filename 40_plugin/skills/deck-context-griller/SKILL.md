@@ -1,6 +1,6 @@
 ---
 name: deck-context-griller
-description: Stage 1 of Data Story Slide Deck (Checkpoint Gate G1). Reads the user's reports and data, interviews them in rounds of at most 4 Frontier Questions with recommended answers (audience, single primary action or shared understanding, stakes, Big Idea, delivery, language, brand), and writes artifacts/context_brief.md. Use when starting a deck or revisiting its audience, action or Big Idea.
+description: Stage 1 of Data Story Slide Deck (Checkpoint Gate G1). Reads the user's reports and data, interviews them in rounds of at most 4 Frontier Questions with recommended answers (audience, single primary action or shared understanding, stakes, Big Idea, delivery, language, brand), and writes artifacts/context_brief.md. For a finished analysis, also inventories what it decides so the slides keep its meaning. Use when starting a deck or revisiting its audience, action or Big Idea.
 ---
 
 # `deck-context-griller` — Context Brief & Checkpoint Gate G1
@@ -17,6 +17,15 @@ description: Stage 1 of Data Story Slide Deck (Checkpoint Gate G1). Reads the us
 Before any question, read every file in `inputs/` and extract: key findings with time ranges and sample sizes (`n`); spikes and drops; the implied problem (tension); the implied recommendation and its impacts; the input language (default `deck_language`, `D-011`). Open your reply with 3–4 bullets summarising this baseline. Never ask for a fact the files contain; never invent numbers or quotes.
 
 **Inputs that disagree (`PRIN-AI-004`):** list every quantity that two inputs give with different values (for example a total in the report text and in the spreadsheet). For each, note both values with file, place, period and unit, and the likely cause (rounding, period, scope, denominator, forecast against actual, a typing error); recompute only from input cells with a stated formula, else say the cause is unknown. Never pick one silently or average them.
+
+## Step 1b: A finished analysis (`entry: compile`, `PRIN-AI-005`, `D-131`)
+
+When the user brings a settled analysis and asks for slides of it, carry its meaning; do not improve its conclusions. If it is unclear whether they stand, ask that first, with a recommendation. Text formats only (`.md`, `.txt`, `.docx`, `.pdf`): for an approved `.pptx`, say a redesign is not supported yet and offer to start from the report behind it.
+
+1. Set `entry: compile` and write `decision_units[]`: the answer, its conditions, the claims behind it, the alternatives and every gate or next step. Each has `id`, `kind` (`answer | condition | claim | alternative | gate`), `text` in the source's own words, `source_location` (`file.md!<heading>`) and `critical` (`true` where the decision would change without it; the answer always is). Zoom in on each figure of the original: give its unit a `source_figure` with label and form ("Figure 2: payment stress by income quintile, bars"; `D-134`), put the numbers it highlights in `text`, and ask for the data behind it if `inputs/` lacks them.
+2. Run `deckctl.py trace --workspace <deck>` (`D-145`). It lists every source statement in `artifacts/source_trace.md`; put each open one in a unit or in `source_left_out[]` with a `reason`. Show the owner the list with its counts and ask them to confirm the critical units. `stamp` refuses G1 while one is open.
+3. Take the Big Idea and the primary action from the source's answer, with its condition, its hedge and its own strength of wording (no "must" it does not say). Step 2 still asks about audience, stakes and delivery; it does not reopen the conclusion. If you doubt it, tell the owner and leave the unit as written. Ask whose work it is: the owner's own conclusions are stated in the deck's own voice; someone else's may be reported ("the review finds").
+4. Where the source contradicts its own evidence, keep the unit as written and raise the pair as in Step 1; G2 logs the correction.
 
 ## Step 2: Frontier Questions (`PAT-CTX-001`, `D-001`)
 
@@ -47,6 +56,7 @@ Before presenting, every check must pass:
 - **G1.3** `decision`: `is_single_unbundled_action: true`, one decision today, any pilot in `fallback_concession`. `shared_understanding`: no invented ask.
 - **G1.4** both stake sides concrete; `zero_generic_buzzwords_verified: true`.
 - **G1.5** one sentence with `point_of_view` and `stakes_clause`; `phrasing_mode` justified.
+- **`entry: compile`** every decision unit quotes the source, the answer is critical, and the owner has confirmed the critical units.
 - **G1.6** `delivery_mode`, `target_format`, `deck_language`, `language_rule_card` and a palette with `colorblind_safe_verified: true` recorded.
 
 ## Gate G1 sign-off

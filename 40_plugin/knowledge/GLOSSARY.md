@@ -14,6 +14,10 @@ _Avoid_: Readers, viewers, users, general public
 The single concrete decision, approval, or next step the presenter needs the Audience to take as a result of the presentation.
 _Avoid_: Goal, objective, multiple asks
 
+**Decision Unit**:
+One statement a finished analysis rests on, kept in the source's own words: the answer, a condition on it, a claim that supports it, an alternative, or a gate. It is critical when the decision depends on it (`PRIN-AI-005`).
+_Avoid_: Key message, talking point, content block
+
 **Stakes**:
 The concrete benefits to the Audience if they take the Primary Action and the concrete risks if they do not.
 _Avoid_: Impact, value proposition

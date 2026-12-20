@@ -1,0 +1,40 @@
+{
+  "render_source": "pptx_libreoffice",
+  "renderer": "LibreOffice 26.8.1.1 bf6ef2662401c7d6dce671ab4deb26ee0af3a7c1",
+  "generated_at": "2026-12-11T18:31:21Z",
+  "pptx_file": "presentation.pptx",
+  "pptx_sha256": "285e772be8a046512c222a65559ee37ced61af17ac0aed175abf7f93b0f1f436",
+  "slide_spec_sha256": "efdfd67ba8cdd1a89540e503aaa23cf5aec6c8a013e55cfff64c2b4997c996f8",
+  "width_px": 1920,
+  "slide_count": 7,
+  "pngs": [
+    {
+      "file": "slide_00.png",
+      "sha256": "9f9ceb7982bf38aefff4736ff1dca7716277377f9889a20adca9ff208cb8efd9"
+    },
+    {
+      "file": "slide_01.png",
+      "sha256": "d6c92818c1d47ad96418b0d2d2df846934fa7385ffa3edc168188db8b5c6c787"
+    },
+    {
+      "file": "slide_02.png",
+      "sha256": "9224df5249b1e4d921e79041966e7b541c102ebea2cfbd8026bc12f31dd957ea"
+    },
+    {
+      "file": "slide_03.png",
+      "sha256": "3d9d40f982647bb1b722a36b731e587603858ff9c27420c59c2f0bc6c8398242"
+    },
+    {
+      "file": "slide_04.png",
+      "sha256": "80494faf947260527261014fd196f0fba83aa6844590098a49efb6b01129aff0"
+    },
+    {
+      "file": "slide_05.png",
+      "sha256": "66fce16c281b5bc76263a1fb26ae0959c8109f59d54bb86c14c4fa9b426bb38c"
+    },
+    {
+      "file": "slide_06.png",
+      "sha256": "88a0dc632dea0ff5eee0f243a226a25f990b559df218032fc86470d03f183fc2"
+    }
+  ]
+}

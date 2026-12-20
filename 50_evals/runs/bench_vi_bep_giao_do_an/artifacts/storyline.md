@@ -32,6 +32,49 @@ narrative_architecture:
   - slide_number: 4
     target_skeptic: Anh Phúc (Bếp trưởng)
     objection_neutralized: Tổng giờ công giữ nguyên và giờ ăn ca vẫn đủ.
+decision_audit:
+  constraints:
+  - item: Tổng giờ công giữ nguyên
+    kind: constraint
+    effect: Năng lực giờ đỉnh tăng nhờ dời giờ ăn ca, không nhờ tuyển thêm.
+    placement: main
+  - item: Năng lực giờ thấp điểm giảm
+    kind: cost
+    effect: Lúc 14:00 năng lực giảm từ 40 xuống 24 đơn/15 phút, vẫn trên 22 đơn.
+    value: 24
+    source_cell_ref: hourly.csv!R6C4
+    placement: appendix
+  strongest_alternative:
+    option: Thuê thêm một ca bếp cho hai khung cao điểm
+    result: Đầu vào không có chi phí thuê thêm; đã hỏi chủ deck trước G2.
+    open_question: true
+    placement: appendix
+  flip_point:
+    input: Số đơn mỗi 15 phút lúc 18:00
+    value: 56
+    source_cell_ref: hourly.csv!R10C4
+    placement: appendix
+  range:
+    metric: Chi phí giao trễ mỗi quý (tỷ đồng)
+    low: 1.32
+    base: 1.8
+    high: 1.8
+    basis: Cơ sở 1,32 + 0,48; mức thấp chỉ tính hoàn tiền; đầu vào không có mức cao hơn.
+    placement: main
+  gates_placement: appendix
+  gates:
+  - metric: Tỷ lệ giao trễ giờ đỉnh (%)
+    threshold: 10.6
+    when: Sau hai tuần
+    response: Quay lại lịch ăn ca cũ và xem lại năng lực bếp.
+    basis: Mức Q3 2025.
+    placement: appendix
+  - metric: Số đơn mỗi 15 phút lúc 18:00
+    threshold: 56
+    when: Hằng tuần trong mùa cao điểm
+    response: Thêm một đầu bếp cho ca tối.
+    basis: Điểm lật (năng lực đề xuất lúc 18:00).
+    placement: appendix
 g2_gate_audit:
   G2_1_analyst_process_pruning: pass
   G2_2_complete_narrative_arc: pass
@@ -42,12 +85,12 @@ g2_gate_audit:
 approvals:
   G2:
     approved_by: Benchmark fixture (simulated user approval)
-    approved_at: '2026-11-08T02:48:35Z'
-    content_sha256: 10f3a4a0e4e2907ed9e88c912925b5fb5ba3834084ca4110fba96ee34019a9d9
+    approved_at: '2026-12-11T13:59:17Z'
+    content_sha256: e4ee8e2cff314731d1d030f7d67fc935970ad360f22facedceaf31d02d7391f4
   G3:
     approved_by: Benchmark fixture (simulated user approval)
-    approved_at: '2026-11-08T02:48:35Z'
-    content_sha256: b52814a47c235816f906acacaba0a9b06acdf4bb19420f38b70824b21338b995
+    approved_at: '2026-12-11T13:59:17Z'
+    content_sha256: 2fca3fe5b7c3dbbf1e0e4f119d41cc72ce36f23d5fd6dd307eb7284eaff25586
 ---
 
 # Checkpoint G2 & G3 — Storyline, Horizontal Logic & Visual Plan (`EX-004` benchmark)
@@ -67,6 +110,7 @@ approvals:
 3. **[Climax]** Giao trễ dồn vào hai khung cao điểm và tốn 1,8 tỷ đồng mỗi quý. *(15 syllables)*
 4. **[Falling Action]** Lệch giờ ăn ca giúp bếp theo kịp cả hai đỉnh đơn. *(12 syllables)*
 5. **[Resolution]** Phê duyệt lịch ăn ca lệch giờ để giữ đơn đúng hạn mùa cao điểm. *(15 syllables)*
+6. **[Appendix]** Hai chỉ số cho biết khi nào phải chỉnh lại lịch ca. *(12 syllables)*
 
 ## 4. Two-Pass Title Compression & Storyboard Matrix (`G2.5`, `G2.6` — `PAT-TTL-001`)
 | Slide # | Arc Stage | Analytical Question | Pass 1 Verbose Draft | Pass 2 Final `Takeaway Title` | Tokens | Stakeholder |
@@ -76,6 +120,7 @@ approvals:
 | **3** | `Climax` | Giao trễ tập trung ở đâu và tốn bao nhiêu? | *Phần lớn đơn trễ rơi vào hai khung cao điểm và trong quý 3 bếp đã phải chi gần 1,8 tỷ đồng cho hoàn tiền và voucher.* | **Giao trễ dồn vào hai khung cao điểm và tốn 1,8 tỷ đồng mỗi quý.** | `15` | Chị Hạnh (Kế toán trưởng) |
 | **4** | `Falling Action` | Lịch mới có theo kịp đơn hàng không? | *Nếu dời giờ ăn ca và giao ca sang lúc vắng đơn thì năng lực bếp theo kịp cả hai đỉnh mà không phải tuyển thêm người.* | **Lệch giờ ăn ca giúp bếp theo kịp cả hai đỉnh đơn.** | `12` | Anh Phúc (Bếp trưởng) |
 | **5** | `Resolution` | Quyết định nào cần chốt hôm nay? | *Chúng tôi đề nghị phê duyệt ngay lịch ăn ca lệch giờ và dời giờ giao ca để bếp giữ được đơn đúng hạn trong mùa cao điểm.* | **Phê duyệt lịch ăn ca lệch giờ để giữ đơn đúng hạn mùa cao điểm.** | `15` | Chị Ngọc Anh (Giám đốc vận hành) |
+| **6** | `Appendix` | Khi nào cần chỉnh lại lịch ca? | *Có thể duyệt lịch mới ngay và vẫn quay lại được, vì tỷ lệ giao trễ và số đơn giờ đỉnh tối được theo dõi từ tuần đầu.* | **Hai chỉ số cho biết khi nào phải chỉnh lại lịch ca.** | `12` | Chị Ngọc Anh (Giám đốc vận hành) |
 
 ## 5. Checkpoint G3 — Visual & Layout Trade-Off Plan (`PAT-VIS-001`, `PAT-DSN-001`)
 | Slide # | Final `Takeaway Title` | Rejected Option | Selected Option & Trade-Off | Layout |
@@ -85,6 +130,7 @@ approvals:
 | **3** | **Giao trễ dồn vào hai khung cao điểm và tốn 1,8 tỷ đồng mỗi quý.** | Biểu đồ kết hợp hai trục (`Rejected`) | **Cặp biểu đồ cột ngang và cột chồng** — *Shows:* Nơi trễ tập trung và cái giá của nó. *Obscures:* Chi phí theo từng khung giờ. | `two_sided_paired_views` |
 | **4** | **Lệch giờ ăn ca giúp bếp theo kịp cả hai đỉnh đơn.** | Bảng lịch ca chi tiết (`Rejected`) | **Biểu đồ đường năng lực đề xuất so với đơn hàng** — *Shows:* Năng lực mới phủ cả hai đỉnh. *Obscures:* Cách chia ca của từng người. | `one_sided_right_text` |
 | **5** | **Phê duyệt lịch ăn ca lệch giờ để giữ đơn đúng hạn mùa cao điểm.** | — | Statement slide (no chart) | `statement_or_transition` |
+| **6** | **Hai chỉ số cho biết khi nào phải chỉnh lại lịch ca.** | Danh sách gạch đầu dòng (`Rejected`) | **Bảng hai chỉ số với ngưỡng, thời điểm và cách xử lý** — *Shows:* Theo dõi gì, khi nào và làm gì tiếp. *Obscures:* Khả năng vượt từng ngưỡng. | `data_table` |
 
 ## 6. `CHK-REV-001` Part B Gate Checklist
 - [x] **`G2.1`**–**`G2.6`** passed; Section 5 confirmed at `G3`.

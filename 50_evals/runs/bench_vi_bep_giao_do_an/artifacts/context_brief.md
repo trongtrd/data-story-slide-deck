@@ -87,7 +87,7 @@ g1_gate_audit:
 approvals:
   G1:
     approved_by: Benchmark fixture (simulated user approval)
-    approved_at: '2026-11-08T02:48:35Z'
+    approved_at: '2026-12-11T13:59:16Z'
     content_sha256: 4555a422e58e60658aecb2c57dc4cb78551d125c871cf5a4e63b650b5d14cbed
 ---
 

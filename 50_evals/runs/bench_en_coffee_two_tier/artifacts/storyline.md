@@ -33,6 +33,49 @@ narrative_architecture:
   - slide_number: 4
     target_skeptic: Kenji Watanabe (CFO)
     objection_neutralized: Filling the gap recovers $1.5M of sales.
+decision_audit:
+  constraints:
+  - item: Hiring runs in two waves
+    kind: constraint
+    effect: The second wave's recovery starts later in the year.
+    placement: appendix
+  - item: Cost of hiring and training 22 baristas
+    kind: cost
+    effect: Not in the inputs; asked the owner before G2.
+    open_question: true
+    placement: appendix
+  strongest_alternative:
+    option: Extend evening hours instead of hiring
+    result: Recovers $0.4M, a sixth of the plan.
+    value: 0.4
+    source_cell_ref: initiatives.csv!R4C3
+    placement: main
+  flip_point:
+    input: Barista roles filled
+    value: 6
+    basis: Hiring recovers 1.5 x roles / 22 and falls below the 0.4 of evening hours under 6 roles.
+    placement: appendix
+  range:
+    metric: FY2026 sales recovery ($M)
+    low: 0.9
+    base: 2.4
+    high: 2.8
+    basis: Base 1.5 + 0.9; low keeps the menu refresh only; high adds evening hours (0.4).
+    placement: main
+  gates_placement: appendix
+  gates:
+  - metric: Barista roles filled
+    threshold: 11
+    when: End of the first hiring wave
+    response: Hold the second wave and review the hiring plan.
+    basis: Half of the 22 roles.
+    placement: appendix
+  - metric: Seasonal drink sales change (%)
+    threshold: 0
+    when: Eight weeks after the refresh
+    response: Withdraw the two new drinks.
+    basis: No decline against FY2024.
+    placement: appendix
 g2_gate_audit:
   G2_1_analyst_process_pruning: pass
   G2_2_complete_narrative_arc: pass
@@ -43,12 +86,12 @@ g2_gate_audit:
 approvals:
   G2:
     approved_by: Benchmark fixture (simulated user approval)
-    approved_at: '2026-11-05T18:17:46Z'
-    content_sha256: 9f17528126acdc379a933386ce4833bc9da34ba982e22c264d7d2c17eac34683
+    approved_at: '2026-12-11T13:59:16Z'
+    content_sha256: eef83ccdacf47abacac785c8a304ab45cbaeecaad314bf21603308a793b5fb81
   G3:
     approved_by: Benchmark fixture (simulated user approval)
-    approved_at: '2026-11-05T18:17:46Z'
-    content_sha256: d9090cb61e1b44e0b395ee6d5c5f88b04dc45fc030fed25035b82a11299ad08d
+    approved_at: '2026-12-11T13:59:16Z'
+    content_sha256: 32645f7247c4e203d34ec9ef9ab5d8d8f23447e8f8e2a28a09c8f187f26b747e
 ---
 
 # Checkpoint G2 & G3 — Storyline, Horizontal Logic & Visual Plan (`EX-003` benchmark)
@@ -77,6 +120,7 @@ approvals:
 12. **[Appendix]** Waiting for a regional trainer is the slowest hand-off in hiring. *(11 words)*
 13. **[Appendix]** Baristas make up 22 of the 30 roles short at year end. *(12 words)*
 14. **[Appendix]** Harbor Street is in the slowest fifth at every daypart. *(10 words)*
+15. **[Appendix]** Two checks tell us when to hold hiring or the menu. *(11 words)*
 
 ## 4. Two-Pass Title Compression & Storyboard Matrix (`G2.5`, `G2.6` — `PAT-TTL-001`)
 | Slide # | Arc Stage | Analytical Question | Pass 1 Verbose Draft | Pass 2 Final `Takeaway Title` | Tokens | Stakeholder |
@@ -95,6 +139,7 @@ approvals:
 | **12** | `Appendix` | Where do applicants wait longest between hiring steps? | *Regional directors asked who owns each hiring step and where applicants wait longest.* | **Waiting for a regional trainer is the slowest hand-off in hiring.** | `11` | Amara Diallo (Regional Operations Director) |
 | **13** | `Appendix` | Which roles make up the year-end staffing gap? | *Regional directors asked which roles make up the year-end staffing gap.* | **Baristas make up 22 of the 30 roles short at year end.** | `12` | Amara Diallo (Regional Operations Director) |
 | **14** | `Appendix` | Is Harbor Street slow only in the morning rush? | *Across all 48 stores, Harbor Street's waits fall in the slowest fifth in the morning rush, at midday and in the evening.* | **Harbor Street is in the slowest fifth at every daypart.** | `10` | Amara Diallo (Regional Operations Director) |
+| **15** | `Appendix` | What would make us hold part of the plan? | *If the first hiring wave or the new drinks fall short, the committee should know early and know what we will do about it.* | **Two checks tell us when to hold hiring or the menu.** | `11` | Kenji Watanabe (CFO) |
 
 ## 5. Checkpoint G3 — Visual & Layout Trade-Off Plan (`PAT-VIS-001`, `PAT-DSN-001`)
 | Slide # | Final `Takeaway Title` | Rejected Option | Selected Option & Trade-Off | Layout |
@@ -113,6 +158,7 @@ approvals:
 | **12** | **Waiting for a regional trainer is the slowest hand-off in hiring.** | Process flow without owners (`Rejected`) | **Swimlane with one lane per owner** — *Shows:* Who owns each step and which hand-off is slowest. *Obscures:* The waits at the other hand-offs. | `diagram` |
 | **13** | **Baristas make up 22 of the 30 roles short at year end.** | Waterfall of the same gap (`Rejected`) | **Driver tree from the total gap to each role** — *Shows:* How the 30-role gap splits by role and that baristas dominate it. *Obscures:* The planned and forecast counts behind each gap (in the data file). | `diagram` |
 | **14** | **Harbor Street is in the slowest fifth at every daypart.** | Bar chart of 48 stores (`Rejected`) | **Strip plot of 48 stores per daypart with the slowest fifth shaded** — *Shows:* Where Harbor Street sits among all stores at each daypart. *Obscures:* Which store each grey dot is (in the data file). | `one_sided_right_text` |
+| **15** | **Two checks tell us when to hold hiring or the menu.** | Bulleted list (`Rejected`) | **Table of the two checks with threshold, date and response** — *Shows:* What is checked, when and what happens next. *Obscures:* How likely each threshold is to be crossed. | `data_table` |
 
 ## 6. `CHK-REV-001` Part B Gate Checklist
 - [x] **`G2.1`**–**`G2.6`** passed; Section 5 confirmed at `G3`.

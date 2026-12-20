@@ -39,6 +39,50 @@ narrative_architecture:
   - slide_number: 7
     target_skeptic: Hana Sato (VP Workforce Planning)
     objection_neutralized: Cross-training continues through two planned cross-unit shifts per quarter.
+decision_audit:
+  constraints:
+  - item: Open weekend shifts must not rise
+    kind: constraint
+    effect: 'Met: open weekend shifts fall from 17 to 15 across the three units.'
+    value: 15
+    basis: 5 + 8 + 2 open shifts under unit-based staffing (weekend.csv).
+    placement: main
+  - item: Cost of moving to unit-based staffing
+    kind: cost
+    effect: Not in the inputs; asked the owner before G2.
+    open_question: true
+    placement: appendix
+  strongest_alternative:
+    option: Keep rotation for experienced nurses and fix teams for new graduates only
+    result: The inputs do not price a cohort-only change; slide 7 keeps cross-training through planned cross-unit shifts.
+    open_question: true
+    placement: main
+  flip_point:
+    input: Cost of the change
+    open_question: true
+    basis: The inputs carry no cost of the change, so the point where the savings stop covering it is open.
+    placement: appendix
+  range:
+    metric: Annual saving ($M)
+    low: 2.6
+    base: 4.3
+    high: 4.3
+    basis: Base 2.6 + 1.7; low keeps the agency saving only; no input supports a higher case.
+    placement: main
+  gates_placement: appendix
+  gates:
+  - metric: Critical Care new-graduate first-year turnover (%)
+    threshold: 14
+    when: After twelve months
+    response: Review unit-based staffing in Critical Care.
+    basis: The pre-rotation level.
+    placement: appendix
+  - metric: Agency nurse spend avoided ($M a year)
+    threshold: 1.3
+    when: After six months
+    response: Pause the roll-out to the remaining units.
+    basis: Half of the modelled 2.6.
+    placement: appendix
 g2_gate_audit:
   G2_1_analyst_process_pruning: pass
   G2_2_complete_narrative_arc: pass
@@ -49,12 +93,12 @@ g2_gate_audit:
 approvals:
   G2:
     approved_by: Benchmark fixture (simulated user approval)
-    approved_at: '2026-11-05T01:16:04Z'
-    content_sha256: f09eb16e5562cc96f26f6375b1a2b2afd546581a263adf4524b8f2ab3d96bb04
+    approved_at: '2026-12-11T14:04:59Z'
+    content_sha256: 070b660c39c211cdf6cef541387c131ece6a36636d62fb83d3a8cdf6f414c295
   G3:
     approved_by: Benchmark fixture (simulated user approval)
-    approved_at: '2026-11-05T01:16:04Z'
-    content_sha256: 987958db684f79744f5bfca29243643b00c97e7655f9737f0deae65c2fc413d4
+    approved_at: '2026-12-11T14:04:59Z'
+    content_sha256: f078bee4f48fb505501d007248e8b95ab4b9b65345cda0a7eb110e7b038654d2
 ---
 
 # Checkpoint G2 & G3 — Storyline, Horizontal Logic & Visual Plan (`EX-001` benchmark)
@@ -77,6 +121,7 @@ approvals:
 5. **[Falling Action]** Unit-based staffing would save about $4.3M a year. *(8 words)*
 6. **[Falling Action]** Weekend coverage holds steady under unit-based staffing. *(7 words)*
 7. **[Resolution]** Approve unit-based staffing to stop the turnover and agency drain. *(10 words)*
+8. **[Appendix]** Two checks within a year show whether the new staffing works. *(11 words)*
 
 ## 4. Two-Pass Title Compression & Storyboard Matrix (`G2.5`, `G2.6` — `PAT-TTL-001`)
 | Slide # | Arc Stage | Analytical Question | Pass 1 Verbose Draft | Pass 2 Final `Takeaway Title` | Tokens | Stakeholder |
@@ -88,6 +133,7 @@ approvals:
 | **5** | `Falling Action` | What would unit-based staffing save each year? | *Our finance model suggests that moving to unit-based staffing would save roughly four point three million dollars every year.* | **Unit-based staffing would save about $4.3M a year.** | `8` | Tomás Reyes (CFO) |
 | **6** | `Falling Action` | Will weekend shifts go unfilled without rotation? | *Operations modeled the weekend schedule and found that open weekend shifts would stay the same or improve slightly with unit-based staffing.* | **Weekend coverage holds steady under unit-based staffing.** | `7` | Victor Mensah (Director of Operations) |
 | **7** | `Resolution` | What decision do we need today? | *We are asking the leadership team to approve unit-based staffing so that we stop losing new nurses and paying for agency cover.* | **Approve unit-based staffing to stop the turnover and agency drain.** | `10` | Grace Adeyemi (CEO) and the Executive Leadership Team |
+| **8** | `Appendix` | How will we know the change is working? | *The leadership team can approve now and still correct course, because turnover and agency spend are each checked within a year.* | **Two checks within a year show whether the new staffing works.** | `11` | Tomás Reyes (CFO) |
 
 ## 5. Checkpoint G3 — Visual & Layout Trade-Off Plan (`PAT-VIS-001`, `PAT-DSN-001`)
 | Slide # | Final `Takeaway Title` | Rejected Option | Selected Option & Trade-Off | Layout |
@@ -99,6 +145,7 @@ approvals:
 | **5** | **Unit-based staffing would save about $4.3M a year.** | Waterfall from current to proposed cost (`Rejected`) | **Single stacked column with a total label** — *Shows:* The two savings components and their sum. *Obscures:* Monthly phasing of savings. | `one_sided_right_text` |
 | **6** | **Weekend coverage holds steady under unit-based staffing.** | Grouped columns (heavy ink for small gaps) (`Rejected`) | **Slopegraph of current vs. modeled open shifts by unit** — *Shows:* Flat or falling lines in every unit. *Obscures:* Week-to-week variation. | `one_sided_right_text` |
 | **7** | **Approve unit-based staffing to stop the turnover and agency drain.** | — | Statement slide (no chart) | `statement_or_transition` |
+| **8** | **Two checks within a year show whether the new staffing works.** | Bulleted list (`Rejected`) | **Table of the two checks with threshold, date and response** — *Shows:* What is checked, when and what happens next. *Obscures:* How likely each threshold is to be crossed. | `data_table` |
 
 ## 6. `CHK-REV-001` Part B Gate Checklist
 - [x] **`G2.1`**–**`G2.6`** passed; Section 5 confirmed at `G3`.

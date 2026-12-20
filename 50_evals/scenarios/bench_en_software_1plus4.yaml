@@ -113,6 +113,16 @@ datasets:
       - [Added Skyline revenue 2026F, 95]
 
 storyline:
+  decision_audit:  # PAT-STR-005 (D-129)
+    constraints:
+      - {item: Operating expense stays flat, kind: constraint, effect: The $12M comes from Harbor renewal budget; no new spend., value: -12, source_cell_ref: 'reallocation.csv!R2C2', placement: main}
+    strongest_alternative: {option: Keep the renewal budget on Harbor in Europe and Asia Pacific, result: 'Harbor falls fastest there, so the budget defends the shrinking base.', placement: main}
+    flip_point: {input: Added Skyline revenue 2026F, value: 12, basis: Break-even when added revenue equals the $12M moved., placement: appendix}
+    range: {metric: 'Added Skyline revenue by 2026 ($M)', low: 40, base: 95, high: 95, basis: Base is the 2026F plan; low holds at the 2025F level; no input supports a higher case., placement: main}
+    gates_placement: appendix
+    gates:
+      - {metric: 'Added Skyline revenue ($M)', threshold: 40, when: End of 2025, response: Return the renewal budget to Harbor for 2026., basis: The 2025F plan in reallocation.csv., placement: appendix}
+      - {metric: Harbor renewals in Middle East & Africa, threshold: Below the 2024 level, when: Mid-2025, response: Keep Harbor renewal effort there for 2026., placement: appendix}
   tension: Renewal budget stays locked on Harbor while Skyline overtakes it — exactly where Harbor is shrinking fastest.
   withheld: 3
   pruned:
@@ -141,6 +151,7 @@ slides:
     layout: one_sided_right_text
     title: Revenue growth now depends on Skyline cloud subscriptions.
     tie: [Skyline cloud subscriptions]
+    tie_link: Skyline
     pass1: Over the past five years almost all of our revenue growth has come from Skyline cloud subscriptions rather than Harbor licences.
     question: Where has revenue growth come from since 2020?
     stakeholder: Ines Carvalho (CRO)
@@ -168,7 +179,9 @@ slides:
   - arc: rising_action
     layout: one_sided_right_text
     title: Harbor licences have peaked and fall fastest in Europe and Asia Pacific.
-    tie: [Europe, {text: Asia Pacific, color: tier2}]
+    audit_refs: [strongest_alternative]  # D-130
+    tie: [Europe, {text: Asia Pacific, color: tier2, link: Asia Pacific}]
+    tie_link: Europe
     pass1: When we compare each region's 2023 Harbor revenue with the 2026 forecast, Europe and Asia Pacific decline the most.
     question: Where is Harbor declining fastest?
     stakeholder: Daniel Okoro (EVP, Europe & Asia Pacific)
@@ -196,6 +209,7 @@ slides:
     layout: 1_plus_4_grid
     title: Skyline growth is expected to more than offset Harbor’s decline.
     tie: [Skyline growth]
+    tie_link: Skyline
     pass1: Looking at the total and all four regions together, Skyline’s growth is forecast to more than make up for Harbor’s decline.
     question: Will Skyline offset Harbor through 2026, overall and in each region?
     stakeholder: Portfolio Committee
@@ -275,14 +289,16 @@ slides:
   - arc: resolution
     layout: one_sided_left_text
     title: Move $12M from Harbor to Skyline to add $95M by 2026.
+    audit_refs: ['constraints[0]', range]
     tie: [add $95M by 2026]
+    tie_link: Added revenue (2026F)
     pass1: We recommend moving twelve million dollars of renewal budget from Harbor to Skyline adoption, which the model says adds ninety-five million by 2026.
     question: What should we do with the FY2025 sales budget?
     stakeholder: Ruth Feldman (CFO) and Ines Carvalho (CRO)
     chart_title: Budget moved and added Skyline revenue ($M)
     labels_mode: bar_values
     annotations:
-      - {text: 'The $12M comes from Harbor renewal budget, so operating expense stays flat.', tie: [operating expense stays flat]}
+      - {text: 'The $12M comes from Harbor renewal budget, so operating expense stays flat.', tie: [operating expense stays flat], tie_link: Budget moved (FY2025)}
     rec:
       header: DECISION REQUESTED TODAY
       text: 'Approve the $12M move for Europe and Asia Pacific (fallback: $6M in Europe first, the rest after the Q2 review).'
@@ -312,6 +328,7 @@ slides:
     layout: one_sided_right_text
     title: Skyline overtakes Harbor in 2025 except across the Middle East and Africa.
     tie: [except across the Middle East and Africa]
+    tie_link: 'Middle East & Africa'
     pass1: Regional directors asked whether Skyline overtakes Harbor everywhere in 2025; the forecast says it does in three of four regions.
     question: In which regions is Skyline forecast to pass Harbor in 2025?
     stakeholder: Ines Carvalho (CRO)
@@ -358,3 +375,24 @@ slides:
               Europe: {where: {product: Skyline, region: Europe, year: 2025}}
               Asia Pacific: {where: {product: Skyline, region: Asia Pacific, year: 2025}}
               Middle East & Africa: {where: {product: Skyline, region: Middle East & Africa, year: 2025}}
+
+  - arc: appendix
+    layout: data_table
+    title: Two checks in 2025 show whether to keep shifting the budget.
+    audit_refs: [flip_point, 'gates[0]', 'gates[1]']
+    tie: [Two checks in 2025]
+    tie_link: decision checks
+    pass1: The committee can approve the move now and reverse it for 2026 if Skyline misses its first-year plan.
+    question: What would make us move the budget back?
+    stakeholder: Ruth Feldman (CFO)
+    audience_need: The CFO needs to know when the budget would move back before approving the shift.
+    annotations:
+      - {text: The move pays for itself once Skyline adds $12M of revenue.}
+    footnote: 'Source: Kestrel FY2025 budget model and Skyline revenue forecast.'
+    g3: {selected: 'Table of the two checks with threshold, date and response', shows: 'What is checked, when and what happens next.', obscures: How likely each threshold is to be crossed., rejected: [Bulleted list]}
+    claim: {construct: checks on the budget shift, metric: 'Threshold, date and response per check'}
+    gate_table:
+      title: Checks on the budget shift
+      checks:
+        - {check: Added Skyline revenue, act_if: Under $40M}
+        - {check: Harbor renewals in Middle East & Africa, act_if: Below the 2024 level}

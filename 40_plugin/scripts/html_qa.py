@@ -29,6 +29,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -71,16 +72,47 @@ def find_browser(explicit: Optional[str] = None) -> Optional[str]:
     return browsers[0] if browsers else None
 
 
-def run_headless(browser: str, url: str, extra: List[str], width: int, height: int, timeout_s: int = 90) -> str:
-    """Run the browser once with a fresh profile and return its stdout."""
-    with tempfile.TemporaryDirectory(prefix="pai_html_qa_") as profile:
+PROFILE_PREFIX = "pai_html_qa_"
+
+
+def remove_profile(profile: str, tries: int = 5) -> bool:
+    """Delete a throw-away profile folder; a browser child that outlives its parent can hold files for a while."""
+    for i in range(tries):
+        shutil.rmtree(profile, ignore_errors=True)
+        if not os.path.exists(profile):
+            return True
+        time.sleep(0.2 * (i + 1))
+    return False
+
+
+def sweep_stale_profiles(older_than_s: float = 600) -> None:
+    """Remove profile folders of earlier runs: a headless browser's child can recreate one after it was deleted
+    (run 5 §5.5). Only this script's own prefix, and only folders untouched for `older_than_s`."""
+    now = time.time()
+    for old in Path(tempfile.gettempdir()).glob(PROFILE_PREFIX + "*"):
+        try:
+            if old.is_dir() and now - old.stat().st_mtime > older_than_s:
+                shutil.rmtree(old, ignore_errors=True)
+        except OSError:
+            continue
+
+
+def run_headless(browser: str, url: str, extra: List[str], width: int, height: int, timeout_s: int = 90,
+                 parent: Optional[str] = None) -> str:
+    """Run the browser once with a fresh profile (inside `parent` when given) and return its stdout. No crash
+    reporter: in a sandbox it is what fails to start (run 5 §5.5)."""
+    profile = tempfile.mkdtemp(prefix=PROFILE_PREFIX, dir=parent)
+    try:
         cmd = [
             browser, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-first-run",
-            "--no-default-browser-check", "--disable-extensions", f"--user-data-dir={profile}",
+            "--no-default-browser-check", "--disable-extensions", "--disable-crash-reporter", "--disable-breakpad",
+            f"--user-data-dir={profile}",
             "--force-device-scale-factor=1", f"--window-size={width},{height}", "--virtual-time-budget=4000",
             *extra, url,
         ]
         proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout_s)
+    finally:
+        remove_profile(profile)
     if proc.returncode != 0:
         raise RuntimeError(f"{Path(browser).name} exited with {proc.returncode}: {proc.stderr.strip()[-400:]}")
     return proc.stdout
@@ -94,6 +126,17 @@ def read_report(dom: str) -> Dict[str, Any]:
 
 
 def html_qa(html_path: Path, out_dir: Path, width: int = 1920, browser: Optional[str] = None) -> Path:
+    """All profiles of one QA run live in one folder, removed at the end; what a late browser child recreates is
+    swept by a later run."""
+    sweep_stale_profiles()
+    parent = tempfile.mkdtemp(prefix=PROFILE_PREFIX)
+    try:
+        return _html_qa(html_path, out_dir, width, browser, parent)
+    finally:
+        remove_profile(parent, tries=8)
+
+
+def _html_qa(html_path: Path, out_dir: Path, width: int, browser: Optional[str], parent: str) -> Path:
     browsers = find_browsers(browser)
     if not browsers:
         raise BrowserUnavailable("no Edge, Chrome or Chromium found for HTML QA (set DATA_STORY_SLIDE_DECK_BROWSER)")
@@ -103,7 +146,7 @@ def html_qa(html_path: Path, out_dir: Path, width: int = 1920, browser: Optional
     base = html_path.as_uri()
     skipped: List[str] = []
     for exe in browsers:
-        dom = run_headless(exe, base + "#qa", ["--dump-dom"], width, height)
+        dom = run_headless(exe, base + "#qa", ["--dump-dom"], width, height, parent=parent)
         if dom.strip():
             break
         skipped.append(f"{exe}: empty DOM")
@@ -119,7 +162,7 @@ def html_qa(html_path: Path, out_dir: Path, width: int = 1920, browser: Optional
         position = s["index"]
         s["index"] = position - lead  # numbered like the slides; the title slide is 00
         png = out_dir / f"slide_{s['index']:02d}.png"
-        run_headless(exe, f"{base}#slide={position}&full&shot", [f"--screenshot={png}"], width, height)
+        run_headless(exe, f"{base}#slide={position}&full&shot", [f"--screenshot={png}"], width, height, parent=parent)
         if not png.is_file():
             s["issues"].append("no screenshot written")
         s["png"] = png.name

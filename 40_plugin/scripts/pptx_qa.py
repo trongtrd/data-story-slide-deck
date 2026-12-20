@@ -413,9 +413,18 @@ def _chart_count(slide: Any) -> int:
     return sum(1 for shape in slide.shapes if getattr(shape, "has_chart", False) and shape.has_chart)
 
 
+def _frame_signature(slide: Any) -> tuple:
+    """What a reveal frame shows: the slide's shapes and every chart's own XML (colours and series included)."""
+    from lxml import etree
+
+    charts = [shape.chart.part.blob for shape in slide.shapes if getattr(shape, "has_chart", False) and shape.has_chart]
+    return etree.tostring(slide.shapes._spTree), tuple(charts)
+
+
 def reveal_plan_findings(standard_path: Path, reveal_path: Path, spec: Dict[str, Any]) -> tuple:
     """(errors, warnings) for the live-reveal deck (D-118): one slide per reveal step where the plan has two or more
-    steps, one slide otherwise, and the last step of each expanded slide shows every text and chart of the full slide."""
+    steps, one slide otherwise, the last step of each expanded slide shows every text and chart of the full slide,
+    and no step looks the same as the one before it (run 4: a beat that adds nothing)."""
     standard = list(Presentation(str(standard_path)).slides)
     reveal = list(Presentation(str(reveal_path)).slides)
     planned = []
@@ -433,6 +442,13 @@ def reveal_plan_findings(standard_path: Path, reveal_path: Path, spec: Dict[str,
         pos += n
         if n < 2:
             continue
+        frames = reveal[pos - n:pos]
+        for k in range(1, n):
+            if _frame_signature(frames[k - 1]) == _frame_signature(frames[k]):
+                warnings.append(
+                    f"{slide_id} [D-118]: reveal step {k + 1} looks the same as step {k}; give each step something new "
+                    "(a panel, a series role, a note on the chart or the callout), or merge the two steps."
+                )
         full, last = standard[lead + i], reveal[pos - 1]
         missing = sorted(_slide_texts(full) - _slide_texts(last))
         if missing or _chart_count(last) < _chart_count(full):

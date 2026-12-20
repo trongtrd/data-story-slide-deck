@@ -12,7 +12,7 @@ This folder holds the benchmark decks and the scripts that check the plugin. CI 
 | `reports/` | The latest suite report (`latest_eval_report.md`, `eval_summary.json`) |
 | `scripts/` | The tools below |
 
-The six runs cover English and Vietnamese, standalone pre-reads and live presentations, the Orange and Blue colour kits, and the classic and Editorial designs. `showcase_en_coffee_editorial` is the reference deck for the Editorial design.
+The seven runs cover English and Vietnamese, standalone pre-reads and live presentations, the Orange and Blue colour kits, and the classic and Editorial designs. `showcase_en_coffee_editorial` is the reference deck for the Editorial design. `bench_vi_xe_dien_compile` starts from a finished analysis (`entry: compile`) that contradicts its own table once, so it exercises the unit map and the correction log.
 
 ## Running the checks
 
@@ -40,4 +40,15 @@ After a renderer change, run step 3 for every run (no arguments), then the suite
 
 ## Agent runs so far
 
-The suite does not run the skills on an agent platform. Whether an agent follows them is tested by hand with real reports. So far, three decks were built end to end from a real survey report: two on Antigravity (run 1 and run 2, after fixes) and one on ZCode. On the project's 20-point review rubric they scored 9, 11 and 15. Codex discovers all seven skills (verified on Windows, `D-115`), but no deck has been built end to end on Codex yet. The tested and untested platform checks are listed under [Status and limitations](../40_plugin/README.md#status-and-limitations) in the plugin README.
+The suite does not run the skills on an agent platform. Whether an agent follows them is tested by hand with real reports. Six decks were built end to end from a real survey report, with a person at the gates, and scored by the project on its 20-point review rubric:
+
+| Run | Platform | Path | Score |
+|---|---|---|:-:|
+| 1, 2 | Antigravity | report and data | 9, 11 |
+| 3 | ZCode | report and data | 15 |
+| 5 | Codex | finished analysis | 16 |
+| 6, 7 | Antigravity | finished analysis | 16, 16 |
+
+Run 4 was a trial with a stand-in for the owner and is not counted. The scores of runs 5 to 7 are not a clean comparison: in run 7 a separate review checked every gate, which gave a better deck but more corrections. `deckctl.py draft` and `deckctl.py trace` were added after run 7 and no agent has used them in a real run yet.
+
+The tested and untested platform checks are listed under [Status and limitations](../40_plugin/README.md#status-and-limitations) in the plugin README.

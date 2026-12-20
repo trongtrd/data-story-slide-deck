@@ -57,6 +57,19 @@ source_inputs:
 # primary_research_question: "<The question the study set out to answer, in the author's words>"   # D-119: its estimate may take the focal tier even when uncertain
 # audience_assesses_method: true   # D-046: the audience judges the method (assessor, examiner, reviewer); inferred from the decision-maker's role when absent
 # quote_speaker_names: allowed   # D-108: quote slides may name speakers; without it a speaker is described by role and place
+# PRIN-AI-005 (D-131) — set when the user brings a finished analysis whose conclusions stand (text formats only, never a .pptx):
+# entry: compile                # greenfield (default when absent) | compile
+# decision_units:               # what the source decides, in its own words; warnings only
+#   - id: answer                # short id, used by the storyline's unit_map
+#     kind: answer              # answer | condition | claim | alternative | gate
+#     text: "<The source's own sentence; … marks a cut>"
+#     source_location: "source_report.md!<heading or exact line>"   # relative to inputs/
+#     critical: true            # true when the decision depends on it; the answer always is. The owner confirms these at G1
+#     source_figure: "Figure 2: payment stress by income quintile, bars"   # optional (D-134): the source's own figure or table that shows the unit, by label and form
+# source_left_out:              # D-145: statements of the cited .md/.txt files that no unit holds, each with a reason; `deckctl.py trace` lists them
+#   - source_location: "source_report.md!<heading>"   # the whole section, or with `text` only the statements that hold it
+#     text: "<words of the statement>"                # optional
+#     reason: "<why the deck does not need it, or where it appears>"
 
 # G1.2 — Stakeholder-Specific Audience Map (PRIN-CTX-002)
 audience_map:
@@ -192,6 +205,7 @@ g1_gate_audit:
 2. **Block on Compound Action Chains (`G1.3`):** If `action_contract.primary_action` joins multiple sequential steps across different timelines (e.g., *"Align on findings, approve a task force, and roll out the new policy in Q3"*), `G1` validation **fails** (`ANTI-CTX-001`).
 3. **Block on Multi-Sentence or Stake-Less `Big Idea` (`G1.5`):** `big_idea.sentence` must contain exactly one terminal sentence boundary (`.` / `!`) and must include both an active recommendation verb and a consequence clause (`Stakes`).
 4. **Block on Red-Green Palettes (`G1.6`):** `brand_profile.palette.focal_accent_primary_hex` and `focal_accent_secondary_hex` must be shades/tints of a single accessible hue (or high-contrast accessible pair) with `colorblind_safe_verified: true`.
+5. **Finished analysis (`entry: compile`, `PRIN-AI-005`, `D-131`; warnings):** `decision_units[]` is present, at least one unit of `kind: answer` is `critical: true`, every unit has all five fields, and its `text` is found at `source_location` (`.md`, `.txt` and `.csv` are read; other formats are compared by eye). A `.pptx` among `source_inputs` is flagged: redesigning an approved deck is not supported. An optional `source_figure` must be a non-empty label; at G3 a unit that carries one keeps a chart, table, diagram or image on its slides, or the slide records `source_figure_dropped` (`D-134`). Every statement of the cited `.md` and `.txt` files is in a unit or in `source_left_out[]`: `deckctl.py trace` writes the list to `artifacts/source_trace.md`, and `deckctl.py stamp --gate G1` refuses the brief while one is open (`D-145`). Warnings also name a `%` that stands only in `source_figure`, and words in the Big Idea that claim more than the source or rename its people.
 
 ---
 
