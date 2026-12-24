@@ -31,6 +31,7 @@ SWD pushes context into light grey so the accent wins (`PRIN-DSN-004`). Taken to
 ## 4. Testable Checks
 - **Focal floor (error):** every `focal_primary_tier1` series colour and every point override reaches ≥ 3:1 against the slide (or shaded panel) background. Today: orange `#D95F02` is 3.76:1 and blue `#2B5C8F` is 6.93:1, so both pass.
 - **Role floors:** the `context_greyscale` series colour and the `focal_secondary_tier2` tint meet the chosen option's floor for the deck's `delivery_mode`.
+- **Second grey in a stack (`D-151`):** a stacked bar with two background answers may carry one lighter context grey at the tier-2 floor, at least 0.12 ΔE from the baseline grey. White separators and the legend carry the rest.
 - **Exemptions:** `shaded_deltas[].fill_color_hex`, `panel_highlight_bg_hex`, and card fills are not checked as data marks. Text on them keeps its own WCAG text checks.
 - **Ties to `PRIN-DSN-006`:** raising a floor must not make the tier-2 tint indistinguishable from the context grey (ΔE check).
 - **Shaded panels count:** a mark on a focal-panel shading is measured against that shading, which is why the reference greys and tints are slightly darker than the white-background minimum.

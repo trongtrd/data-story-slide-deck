@@ -39,11 +39,20 @@ COMPARES_RE = {
     ),
     "vi": re.compile(
         r"(?<!\w)(?:hơn(?!\s+(?:nữa|thế|là))|so với|tương đương|như nhau|bằng nhau|ngang nhau|giống nhau)(?!\w)"
-        r"|(?<!\w)(?<!thống )(?<!duy )(?<!thứ )(?<!ít )nhất(?!\s+(?:là|định|thiết|quán|trí)(?!\w))(?!\w)",
+        r"|(?<!\w)(?<!thống )(?<!duy )(?<!thứ )(?<!ít )nhất(?!\s+(?:là|định|thiết|quán|trí)(?!\w))(?!\w)"
+        # D-151: a trend across groups, a multiple, a rank, a gap
+        r"|(?<!\w)(?:tăng|giảm|cao|thấp|lớn|nhỏ|nhiều|ít|mạnh|yếu) dần(?!\w)|(?<!\w)càng\s[^.;]*?\scàng(?!\w)"
+        r"|(?<!\w)gấp (?:đôi|rưỡi|ba|bốn|năm|nhiều|hơn|gần|khoảng|xấp xỉ|\d)|(?<!\w)(?:chênh lệch|cách biệt|khác biệt|không khác)(?!\w)"
+        r"|(?<!\w)(?:(?:đứng|xếp) (?:đầu|cuối|thứ)|dẫn đầu)(?!\w)"
+        # D-151: two groups set side by side by their numbers alone
+        r"|(?<!\w)(?:tỷ lệ|tỉ lệ|con số|mức) này (?:ở|tại|của|lần lượt)(?!\w)|(?<!\w)trong khi\s[^.;]*?\d"
+        r"|\d\s?% (?:ở|tại|của|trong)\s[^.;%]*?\d\s?% (?:ở|tại|của|trong)\s|(?<!\w)(?:ở|tại)\s[^;%]*?\d\s?%[^;%]*;\s*(?:ở|tại)\s[^;%]*?\d\s?%",
         re.IGNORECASE,
     ),
 }
 # "The strongest factor" holds when the largest row is significant, whatever the rows it is compared with
+# "Hơn hai phần ba" says "over two thirds": a size, not a comparison
+OVER_A_SHARE_RE = re.compile(r"(?<!\w)(?<!cao )(?<!thấp )(?<!nhiều )(?<!ít )(?<!lớn )(?<!nhỏ )hơn (?:(?:một )?nửa|(?:một|hai|ba|bốn|năm|sáu|bảy|tám|chín) phần \w+)(?!\w)", re.IGNORECASE)
 LARGEST_RE = re.compile(r"\b(?:strongest|largest|biggest|greatest)\b|(?<!\w)(?:mạnh|lớn) nhất(?!\w)", re.IGNORECASE)
 ALIKE_RE = re.compile(r"\bnot (?:statistically |significantly )+differ\w*|\b(?:similar|comparable|modest|small|no (?:clear |significant )?differences?)\b|(?<!\w)(?:tương đương|như nhau|không khác)(?!\w)", re.IGNORECASE)
 
@@ -167,13 +176,14 @@ def source_files(brief: Dict[str, Any], workspace: Path) -> List[str]:
 
 
 def source_list(brief: Dict[str, Any], workspace: Path) -> Tuple[List[Dict[str, Any]], List[Dict[str, str]], List[str]]:
-    """(statements with the units that hold them or the reason they are left out, figure lines, faults of `source_left_out`)."""
+    """(statements with the units that hold them or the reason they are left out, figure lines, faults of `source_left_out`).
+    `by_section` is the section an entry without `text` left out as a whole (D-151)."""
     from validate_spec import QUOTE_CUT_RE, compile_units, quote_source_text
 
     units = {name: plain(u.get("text", "")) for name, u in compile_units(brief).items()}
     pieces = {name: [p for part in QUOTE_CUT_RE.split(str(u.get("text", ""))) for p in map(plain, sentences(part)) if len(p.split()) >= 4]
               for name, u in compile_units(brief).items()}  # a quote that stops before the end of a sentence still holds it
-    left: List[Tuple[str, str, str, str]] = []
+    left: List[Tuple[str, str, str, str, str]] = []
     faults: List[str] = []
     raw = brief.get("source_left_out")
     if raw is not None and not isinstance(raw, list):
@@ -191,7 +201,9 @@ def source_list(brief: Dict[str, Any], workspace: Path) -> Tuple[List[Dict[str, 
         if entry.get("text") and plain(entry["text"]) not in plain(held):
             faults.append(f"{where}: '{entry['text']}' is not in {entry['source_location']}.")
             continue
-        left.append((name, plain(re.sub(r"(?m)^\s*(?:[-*+•]|\d+[.)])\s+", "", held)), plain(entry.get("text", "")), str(entry["reason"]).strip()))
+        left.append((name, plain(re.sub(r"(?m)^\s*(?:[-*+•]|\d+[.)])\s+", "", held)), plain(entry.get("text", "")), str(entry["reason"]).strip(),
+                     str(entry["source_location"]).split("!", 1)[-1].strip()))
+    left.sort(key=lambda x: not x[2])  # a reason given to one sentence goes before the reason of its section
 
     statements: List[Dict[str, Any]] = []
     figures: List[Dict[str, str]] = []
@@ -201,9 +213,36 @@ def source_list(brief: Dict[str, Any], workspace: Path) -> Tuple[List[Dict[str, 
         for section, text in found:
             key = plain(text)
             holders = [u for u in units if key and (key in units[u] or any(p in key for p in pieces[u]))]
-            reason = next((why for f, held, part, why in left if f == name and key in held and (not part or part in key)), None)
-            statements.append({"file": name, "section": section, "text": text, "units": holders, "left_out": None if holders else reason})
+            reason, whole = next(((why, "" if part else place) for f, held, part, why, place in left if f == name and key in held and (not part or part in key)), (None, ""))
+            statements.append({"file": name, "section": section, "text": text, "units": holders, "left_out": None if holders else reason, "by_section": "" if holders else whole})
+    closed: Dict[Tuple[str, str], int] = {}
+    for s in statements:
+        if s["by_section"]:
+            closed[(s["file"], s["by_section"])] = closed.get((s["file"], s["by_section"]), 0) + 1
+    for s in statements:  # a section of one sentence is that sentence
+        if closed.get((s["file"], s["by_section"])) == 1:
+            s["by_section"] = ""
     return statements, figures, faults
+
+
+def sections_left_out(statements: List[Dict[str, Any]]) -> List[List[Any]]:
+    """D-151: [section, file, statements closed, of them with a number, reason] for every section left out as a whole."""
+    rows: Dict[Tuple[str, str], List[Any]] = {}
+    for s in statements:
+        if s["by_section"]:
+            row = rows.setdefault((s["file"], s["by_section"]), [s["by_section"], s["file"], 0, 0, s["left_out"]])
+            row[2] += 1
+            row[3] += bool(re.search(r"\d", s["text"]))
+    return list(rows.values())
+
+
+def section_note(statements: List[Dict[str, Any]]) -> str:
+    """One line for the owner: how much of the source was closed by section, unread one by one. Empty when nothing was."""
+    rows = sections_left_out(statements)
+    if not rows:
+        return ""
+    return (f"{sum(r[2] for r in rows)} of {len(statements)} source statements were left out by {len(rows)} section-wide reason(s), not one by one; "
+            f"{sum(r[3] for r in rows)} of them hold a number")
 
 
 def open_statements(brief: Dict[str, Any], workspace: Optional[Path]) -> List[str]:
@@ -250,6 +289,11 @@ def language_of(text: str) -> str:
     return "vi" if len(VIETNAMESE_RE.findall(text)) > 0.02 * max(len(text), 1) else "en"
 
 
+def compares(sentence: str) -> bool:
+    lang = language_of(sentence)
+    return bool(COMPARES_RE[lang].search(OVER_A_SHARE_RE.sub("", sentence) if lang == "vi" else sentence))
+
+
 def comparing_claims(brief: Dict[str, Any], workspace: Path) -> List[Tuple[str, str]]:
     """(unit, sentence) for every sentence of a critical unit that compares, when the inputs hold a table to test it."""
     from validate_spec import compile_units
@@ -257,7 +301,7 @@ def comparing_claims(brief: Dict[str, Any], workspace: Path) -> List[Tuple[str, 
     if not any((workspace / "inputs").rglob("*.csv")):
         return []
     return [(name, s) for name, u in compile_units(brief).items() if u.get("critical") is True
-            for s in sentences(u.get("text", "")) if COMPARES_RE[language_of(s)].search(s)]
+            for s in sentences(u.get("text", "")) if compares(s)]
 
 
 def check_rows(check: Dict[str, Any], resolver: Any) -> Tuple[List[Tuple[str, Optional[float], str, str]], List[str]]:
@@ -604,13 +648,20 @@ def write_trace(workspace: Path) -> Tuple[Path, List[str]]:
     issues = open_statements(brief, workspace) + figure_number_warnings(brief) + big_idea_warnings(brief, workspace)
     in_units = sum(bool(s["units"]) for s in statements)
     left = sum(s["left_out"] is not None for s in statements)
+    by_section = sections_left_out(statements)
+    whole = sum(r[2] for r in by_section)
     critical = sum(u.get("critical") is True for u in units.values())
     doc = [
         "# Source trace", "", "Written by `deckctl.py trace`; run it again instead of editing it.", "",
         "## 1. What the source says", "",
-        f"{len(statements)} statements: {in_units} in decision units, {left} left out with a reason, {len(statements) - in_units - left} open. "
+        f"{len(statements)} statements: {in_units} in decision units, {left} left out with a reason"
+        + (f" ({left - whole} one by one, {whole} in {len(by_section)} whole section(s))" if whole else "") + f", {len(statements) - in_units - left} open. "
         f"{len(units)} decision units, {critical} critical.", "",
     ]
+    if by_section:
+        doc += ["### Sections left out as a whole", "",
+                "One reason closes every sentence below that no unit holds. Ask the owner to confirm each row; a sentence the decision needs goes into a unit.", ""]
+        doc += table(["Section", "File", "Statements closed", "With a number", "Reason"], by_section)
     places: Dict[Tuple[str, str], List[List[Any]]] = {}
     for i, s in enumerate(statements, start=1):
         goes = ", ".join(f"`{u}`{' (critical)' if units[u].get('critical') is True else ''}" for u in s["units"])
@@ -669,8 +720,20 @@ def cmd_trace(workspace: Path) -> int:
     path, issues = write_trace(workspace)
     for i in issues:
         print(f"[WARN] {i}")
+    note = section_note(source_list(brief, workspace)[0])
+    if note:
+        print(f"[NOTE] {note}. See 'Sections left out as a whole' in the trace and ask the owner to confirm them.")
     print(f"[OK] {path}: {len(issues)} open point(s)")
     return 1 if issues else 0
+
+
+def approval_note(artifact: Path) -> str:
+    """`section_note` for the brief being stamped at G1; empty for a deck that does not start from a finished analysis."""
+    from validate_spec import load_context_brief_fm
+
+    workspace = artifact.resolve().parent.parent
+    brief = load_context_brief_fm(workspace)
+    return section_note(source_list(brief, workspace)[0]) if brief.get("entry") == "compile" else ""
 
 
 def stamp_errors(artifact: Path, gate: str) -> List[str]:

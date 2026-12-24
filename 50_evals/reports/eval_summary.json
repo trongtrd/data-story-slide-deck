@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-19T17:02:08Z",
+  "timestamp": "2026-12-24T18:28:04Z",
   "overall_passed": true,
   "allowed_failures": [],
   "mean_score": 100.0,
@@ -259,7 +259,7 @@
         "test": "human_g4_without_owner_words",
         "caught": true,
         "expected_issue": "human_g4 [D-035]",
-        "score": 86.5
+        "score": 97.5
       },
       {
         "test": "speaker_notes_with_trace",

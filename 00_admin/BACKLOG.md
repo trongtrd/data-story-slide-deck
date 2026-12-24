@@ -373,8 +373,15 @@ Owner feedback after viewing the pilot in Microsoft PowerPoint is the current pr
 - [x] **`image_evidence`** (`D-106`, 2026-11-13) and **`image_grid`** (`D-107`, 2026-11-13) built.
 - [x] **`quote_evidence`** (`D-108`, 2026-11-13) built; showcase appendix slide 17 from fictional `inputs/withdrawal_*.csv`. Closes `D-105`; the three layouts were published to the public repository on 2026-11-13.
 - [ ] **Quote layout follow-ups (not commitments):** a Vietnamese quote benchmark (the 50/33-syllable limits are untested on real text); a single-quote showcase slide (only tests and previews cover it); the lower half of a quote slide stays empty, as the mock-up showed.
-- [ ] **CI workflow upkeep:** CI run 43453847397 warns that `actions/checkout@v4` and `actions/setup-node@v4` target deprecated Node.js 20 and that `ubuntu-latest` moves to Ubuntu 26; bump the action versions before they fail.
+- [x] **CI workflow upkeep** (checked 2026-12-24: the workflows already use the `v7` actions and CI is green)**:** CI run 43453847397 warns that `actions/checkout@v4` and `actions/setup-node@v4` target deprecated Node.js 20 and that `ubuntu-latest` moves to Ubuntu 26; bump the action versions before they fail.
 - [ ] **Later question:** accept a user-supplied brand `.potx` as an input (master, logo, brand fonts and colours through `colour_kit: brand`), without a template gallery (`D-030`).
+
+## First Real Run of `draft` and `trace` 2026-12-25 (`D-151`)
+Findings from a 14-slide Vietnamese deck built from an owner's survey report, accepted at G4. The deck and its data stay outside the repository.
+- [x] **Four repairs (`D-151`):** labels covered in the HTML deck; `draft` and `validate` on one set of rules, with a second grey for stacked bars; chart size kept between clicks; statements closed by whole section counted apart, wider Vietnamese comparison patterns.
+- [ ] **Checks that miss or come late (ideas):** light grey text in `panel_headline` passes `validate` and fails at `build`; box height is underestimated for text with non-breaking spaces; no report when a horizontal bar label is cut with "…", when a threshold line crosses a value label, or when a table touches the source line; the word-colour check on grouped bars passes when two phrases share one word.
+- [ ] **False alarms (ideas):** "sáu trong mười" is read as a count of ten items; percentages inside a recommendation are reported as missing from the chart; a right-hand chart sorted like its left-hand neighbour is still asked to sort by value.
+- [ ] **Missing (ideas):** more Vietnamese compound words kept on one line, also in HTML titles; `trace` reads only `.md` and `.txt`; `draft` ignores the font chosen in the brief; no reveal of single chart rows; no finish field for tables; review items have no "not reviewed yet" value; file properties name the tool as author and the deck id as title.
 
 ## README 2026-12-20 (`D-148`)
 - [x] **README for non-technical users:** one message to copy, skill table with example messages, links to seven languages, use-or-develop fork in `AGENTS.md`; tried by one fresh agent.

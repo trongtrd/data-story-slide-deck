@@ -5,7 +5,8 @@ HTML Deck QA (`40_plugin/scripts/html_qa.py`, `D-048` X1)
 Checks the compiled `output/presentation.html` in the installed Edge, Chrome or Chromium, run headless with a
 throw-away profile (no new dependency):
   1. `#qa` makes the page measure every slide at its final reveal state and report page errors, elements outside
-     the slide frame, content running into the footer, and text clipped inside its box,
+     the slide frame, content running into the footer, text clipped inside its box, and chart labels that run into
+     a bar or print over each other (`D-151`),
   2. `#slide=N&full&shot` screenshots each slide at 1920x1080 into `renders/html/slide_NN.png`,
   3. `renders/html/html_qa.json` records the browser, the deck's spec digest and every finding.
 

@@ -274,6 +274,12 @@ def cmd_stamp(artifact: Path, gate: str, approved_by: str) -> int:
         print(f"[ERROR] {exc}")
         return 1
     print(f"[OK] Stamped {gate} approval by '{approved_by}' on {artifact} (content_sha256={digest[:12]}…)")
+    if gate == "G1":  # D-151: an approved list still says how much of it was closed by section
+        from source_trace import approval_note
+
+        note = approval_note(artifact)
+        if note:
+            print(f"[NOTE] {note}.")
     return 0
 
 

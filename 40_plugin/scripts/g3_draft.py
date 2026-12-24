@@ -15,7 +15,9 @@ G3 draft (`D-144`): draw the planned charts and tables before the owner approves
 
 from __future__ import annotations
 
+import copy
 import json
+import re
 import tempfile
 from datetime import datetime
 from pathlib import Path
@@ -29,6 +31,8 @@ DRAFT_NAME = "g3_draft.yaml"
 DRAFT_DIR = "g3_draft"
 STATUS_NAME = "draft_status.json"
 AFTER_G3 = ("claim_evidence_contract", "speaker notes")  # warnings about fields the builder writes after G3
+SEEN_PARTS = ("annotations", "recommendation_callout", "recommendation_line", "takeaway_title", "reading_note")  # beside the panels
+COLOUR_RULES = ("[G4.6", "[WCAG AA]", "[PRIN-DSN-006")
 
 
 def planned_exhibits(body: str) -> Dict[int, Dict[str, Any]]:
@@ -161,6 +165,22 @@ def plan_errors(plan: Dict[int, Dict[str, Any]], slides: List[Dict[str, Any]]) -
     return out
 
 
+def build_rule_issues(spec: Dict[str, Any], workspace: Path) -> Tuple[List[str], List[str]]:
+    """D-151: what the build's own `validate` says about the parts the owner sees in the draft: (errors, warnings).
+    Errors on fields the builder writes after G3 are left out, and so are warnings that are not about colour."""
+    from validate_spec import validate_slide_spec_dict
+
+    parts = {s["slide_id"]: {*SEEN_PARTS, *(str(p.get("panel_id", "")) for p in (s.get("visual_spec") or {}).get("panels") or [])} for s in draft_slides(spec)}
+
+    def seen(message: str) -> bool:
+        where = message.split(" ", 1)[0].rstrip(":")
+        slide, _, rest = where.partition(".")
+        return any(tag in message for tag in COLOUR_RULES) or where == "deck_meta.theme_palette" or re.split(r"[.\[]", rest)[0] in parts.get(slide, ())
+
+    res = validate_slide_spec_dict(copy.deepcopy(spec), DRAFT_NAME, workspace)
+    return [e for e in res["errors"] if seen(e)], [w for w in res["warnings"] if any(tag in w for tag in COLOUR_RULES)]
+
+
 def check_draft(workspace: Path) -> Tuple[Dict[str, Any], List[str], List[str]]:
     """(drawable spec, errors, warnings). Errors block the G3 stamp; the owner sees the warnings with the images."""
     from pptx_renderer import category_label_issues
@@ -202,6 +222,9 @@ def check_draft(workspace: Path) -> Tuple[Dict[str, Any], List[str], List[str]]:
                     if status != "ok":
                         (errors if status == "error" else warnings).append(f"{s_id}.{p.get('panel_id')}[{dp.get('category')}] [G4.9]: {msg}.")
     errors += estimates_left_out_warnings(slides, resolver)
+    found = build_rule_issues(spec, workspace)
+    errors += found[0]
+    warnings += found[1]
     try:
         errors += [f"[G3 / D-144] {message}" for _, message in category_label_issues(spec)]
     except Exception as exc:  # noqa: BLE001 - whatever stops the drawing here would stop the build

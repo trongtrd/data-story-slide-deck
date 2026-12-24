@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="slide-spec-sha256" content="58f18832a1c96d4efbd5280856ba3d90535eb5767808fb1a46370a22ca1d0352" />
+  <meta name="slide-spec-sha256" content="1c4349e887052b2f6d476b9407d2defa10fccd9fc909c597703575b063057f9f" />
   <title>bench_vi_bep_giao_do_an</title>
   <script>
       // D-048 X1: page errors are kept for the `#qa` report (html_qa.py)
@@ -431,14 +431,14 @@
 <line x1="56.0" y1="30.1" x2="645.0" y2="30.1" stroke="#E5E7EB" stroke-width="0.70" />
 <text x="46.0" y="34.1" text-anchor="end" fill="#6B7280" font-size="16.7" data-pt="12.0">15</text>
 <line x1="56.0" y1="366.0" x2="645.0" y2="366.0" stroke="#D1D5DB" stroke-width="1.25" />
-<text x="84.0" y="392.7" text-anchor="middle" class="cat-tick" fill="#6B7280" font-size="16.7" data-pt="12.0">Quý 1</text>
+<text x="106.2" y="392.7" text-anchor="middle" class="cat-tick" fill="#6B7280" font-size="16.7" data-pt="12.0">Quý 1</text>
 <text x="617.0" y="392.7" text-anchor="middle" class="cat-tick" fill="#6B7280" font-size="16.7" data-pt="12.0">Quý 3</text>
 <g class="chart-series series-role-focal_primary_tier1">
-<line x1="84.0" y1="274.2" x2="617.0" y2="128.6" stroke="#D95F02" stroke-width="3.74" stroke-linecap="round"  />
-<circle cx="84.0" cy="274.2" r="5.0" fill="#D95F02" />
+<line x1="106.2" y1="274.2" x2="617.0" y2="128.6" stroke="#D95F02" stroke-width="3.74" stroke-linecap="round"  />
+<circle cx="106.2" cy="274.2" r="5.0" fill="#D95F02" />
 <circle cx="617.0" cy="128.6" r="5.0" fill="#D95F02" />
 </g>
-<text class="chart-series series-role-focal_primary_tier1" x="76.0" y="278.2" text-anchor="end" fill="#D95F02" font-size="16.7" data-pt="12.0" font-weight="700">4,1%</text>
+<text class="chart-series series-role-focal_primary_tier1" x="98.2" y="278.2" text-anchor="end" fill="#D95F02" font-size="16.7" data-pt="12.0" font-weight="700">4,1%</text>
 <text class="chart-series series-role-focal_primary_tier1" x="625.0" y="132.6" text-anchor="start" fill="#D95F02" font-size="16.7" data-pt="12.0" font-weight="700">10,6%</text>
 </svg></div></div><div class="side-zone"><div class="ann-card"><div class="ann-body">Số đầu bếp mỗi ca giữ nguyên 48 người, nhưng <span class="color-tie" style="color:#A74A02;font-weight:700;">tỷ lệ trễ tăng hơn 2,5 lần</span>.</div></div><div class="rec-card"><div class="rec-label">Khuyến nghị trọng tâm</div><div class="rec-body">Tìm nguyên nhân ở cách xếp ca trước khi tính chuyện tuyển thêm.</div></div></div></div>
               
@@ -890,6 +890,24 @@
           if (/hidden|clip/.test(st.overflow) && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) && el !== s) {
             flag(el, 'content clipped inside');
           }
+        });
+        // D-151: chart text against bars and other text. The ink is the middle of the line box; a label inside one bar is fine
+        s.querySelectorAll('svg.swd-chart-svg').forEach(svg => {
+          const ink = el => {
+            const r = el.getBoundingClientRect(), lines = Math.max(1, Math.round(r.height / (parseFloat(getComputedStyle(el).fontSize) * (svg.getScreenCTM() || { a: 1 }).a * 1.25)));
+            const trim = r.height / lines * 0.2;
+            return { left: r.left, right: r.right, top: r.top + trim, bottom: r.bottom - trim };
+          };
+          const meets = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1.5;
+          const inside = (a, b) => a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
+          const texts = [...svg.querySelectorAll('text')].filter(t => t.textContent.trim() && t.getBoundingClientRect().width).map(t => [t, ink(t)]);
+          const bars = [...svg.querySelectorAll('.chart-series rect, rect.stack-segment')].map(b => [b, b.getBoundingClientRect()]).filter(([, r]) => r.width && r.height);
+          texts.forEach(([t, a], k) => {
+            const hit = bars.find(([b, r]) => meets(a, r) && (!inside(a, r) || t.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING));
+            if (hit) issues.push(`chart label runs into a bar: "${t.textContent.trim()}"`);
+            const other = texts.slice(k + 1).find(([, b]) => meets(a, b));
+            if (other) issues.push(`chart labels print over each other: "${t.textContent.trim()}" and "${other[0].textContent.trim()}"`);
+          });
         });
         report.slides.push({ index: i + 1, id: s.id, counter: s.dataset.counter, issues });
       });

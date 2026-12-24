@@ -36,6 +36,9 @@ neutrals:
   axis_and_grid: "#D1D5DB"   # axis and zero lines
   gridline: "#E5E7EB"        # value gridlines, 0.5 pt (D-056 P10)
   context_grey: {standalone: "#9E9E9E", live: "#8C8C8C"}
+  # D-151: for stacked bars only, a second background answer beside `context_grey`. It meets the tier-2 floor
+  # (1.74:1 / 2.14:1 on white) and stays apart from the first grey (worst-case ΔE 0.12). No third grey.
+  context_grey_second: {standalone: "#C4C4C4", live: "#B1B1B1"}
 
 # D-063: key slides (section dividers, the closing decision slide) use this dark set. On it, the focal role
 # (Color Tie spans, the section number) takes each kit's `tier2.live` tint in every delivery mode; all five pass

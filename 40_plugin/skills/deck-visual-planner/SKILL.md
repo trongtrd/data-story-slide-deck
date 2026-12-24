@@ -90,7 +90,7 @@ slides:
 python "${CLAUDE_PLUGIN_ROOT}/scripts/deckctl.py" draft --workspace <user-deck-workspace>
 ```
 
-It checks label room, overlapping value labels, axis range, headline length, table size, sources, significant estimates left out (`D-142`) and the match with Section 5, and draws `renders/g3_draft/slide_NN.png`. Fix every error in the plan and the draft, and look at each image yourself, before the owner sees anything.
+It checks label room, overlapping value labels, axis range, headline length, table size, sources, significant estimates left out (`D-142`), the build's own rules for colour, contrast and bold phrases (`D-151`) and the match with Section 5, and draws `renders/g3_draft/slide_NN.png`. Fix every error in the plan and the draft, and look at each image yourself, before the owner sees anything.
 
 ## Self-audit before the table
 

@@ -344,6 +344,7 @@ CONTRAST_FLOORS = {  # role -> (standalone floor, live/hybrid floor); focal is a
     "context_greyscale": (2.4, 3.0),
     "focal_secondary_tier2": (1.6, 2.0),
 }
+SECOND_GREY = {"standalone": "#C4C4C4", "live": "#B1B1B1"}  # D-151: the second context grey of a stacked bar, on the kits' baseline greys
 SAME_HUE_DEGREES = 25.0  # two chromatic colours closer than this in hue belong to one colour family
 
 SERIF_FONT_HINTS = ("times", "georgia", "garamond", "cambria", "palatino", "book antiqua", "constantia", "baskerville", "merriweather", "serif")
@@ -2793,6 +2794,33 @@ def panel_marks(panel: Dict[str, Any]) -> List[Tuple[str, str, str]]:
         else:
             marks.append((str(ser.get("series_name", "")).split("(")[0].strip(), s_hex, role))
     return [(e.strip().lower(), c, r) for e, c, r in marks if c.startswith("#")]
+
+
+def stack_second_grey(panel: Dict[str, Any], grey_hex: str, background: str, floor: float) -> Optional[str]:
+    """D-151: the one lighter grey a stacked bar may add to the context grey, so two background answers stay apart.
+    It is neutral, lighter than the baseline, clearly different from it and at or above the tier-2 floor."""
+    if panel.get("chart_family") != "stacked_bar_chart":
+        return None
+    base_l = oklab_lightness(grey_hex)
+    for ser in panel.get("series") or []:
+        colour = str(ser.get("color_hex", "")).upper()
+        if ser.get("visual_role") != "context_greyscale" or colour == grey_hex or not is_neutral(colour):
+            continue
+        light, ratio, apart = oklab_lightness(colour), contrast_ratio(colour, background), worst_case_delta_e(grey_hex, colour)
+        if None not in (base_l, light, ratio, apart) and light > base_l and ratio >= floor and apart[0] >= DELTA_E_WARN:
+            return colour
+    return None
+
+
+def same_colour_in_stack(panel: Dict[str, Any]) -> List[Tuple[str, List[str]]]:
+    """D-151: (colour, series names) where several parts of one stack share a colour, so no legend can name them."""
+    if panel.get("chart_family") != "stacked_bar_chart":
+        return []
+    names: Dict[str, List[str]] = {}
+    for ser in panel.get("series") or []:
+        if not any(dp.get("point_color_override_hex") for dp in ser.get("data_points") or []):
+            names.setdefault(str(ser.get("color_hex", "")).upper(), []).append(str(ser.get("series_name", "series")))
+    return [(colour, found) for colour, found in names.items() if len(found) > 1]
 
 
 def load_colour_kits() -> Dict[str, Any]:
@@ -5900,8 +5928,16 @@ def validate_slide_spec_dict(
                 else:
                     palette_lint(f"{s_id}.{p_id}", [c for _, c, _ in marks], errors, warnings)
                 mark_bg = card_bg if p.get("is_focal_panel_shaded") else slide_bg
+                second_floors = CONTRAST_FLOORS["focal_secondary_tier2"]
+                second_grey = stack_second_grey(p, grey_hex, mark_bg, second_floors[1] if projected else second_floors[0])
+                second_example = SECOND_GREY["live" if projected else "standalone"]
+                for colour, names in same_colour_in_stack(p):
+                    warnings.append(
+                        f"{s_id}.{p_id} [G4.6 / D-151]: {', '.join(names)} share {colour} in one stack, so the legend cannot tell them apart; "
+                        f"merge them, or give one the second context grey ({second_example}) or a tier-2 tint."
+                    )
                 for entity, colour, role in marks:
-                    floors = CONTRAST_FLOORS.get(role)
+                    floors = second_floors if role == "context_greyscale" and colour == second_grey else CONTRAST_FLOORS.get(role)
                     ratio = contrast_ratio(colour, mark_bg)
                     if not floors or ratio is None:
                         continue
@@ -5939,8 +5975,9 @@ def validate_slide_spec_dict(
                     s_hex = str(ser.get("color_hex", "")).upper()
                     lw = ser.get("line_width_pt")
                     if v_role == "context_greyscale":
-                        if s_hex != grey_hex:
-                            errors.append(f"{s_id}.{p_id}.{s_name} [G4.5]: `context_greyscale` series must use greyscale_baseline hex {grey_hex} (found {s_hex}).")
+                        if s_hex not in (grey_hex, second_grey):
+                            stack_hint = f"; a stacked bar may add one lighter grey, such as {second_example} (D-151)" if p.get("chart_family") == "stacked_bar_chart" else ""
+                            errors.append(f"{s_id}.{p_id}.{s_name} [G4.5]: `context_greyscale` series must use greyscale_baseline hex {grey_hex} (found {s_hex}){stack_hint}.")
                         if lw is not None and lw > 2.0:
                             errors.append(f"{s_id}.{p_id}.{s_name} [G4.5]: `context_greyscale` line_width_pt ({lw}) must be <= 2.0pt.")
                     elif v_role == "focal_primary_tier1" and lw is not None and lw < 2.75:

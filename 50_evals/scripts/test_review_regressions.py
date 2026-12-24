@@ -2122,7 +2122,7 @@ class BarForms(CoffeeWorkspace, unittest.TestCase):
         out = html_renderer.compile_html(spec, self.work / 'd.html').read_text(encoding='utf-8')
         svg = out[out.index('data-panel-id="panel_outlook"'):]
         svg = svg[:svg.index('</svg>')]
-        self.assertEqual(svg.count('class="stack-segment'), 3 * 6)  # three rows, neutral drawn in two halves
+        self.assertEqual(svg.count('class="stack-segment'), 3 * 5)  # three rows, neutral drawn as one bar (D-151)
         self.assertEqual(svg.count('class="stack-legend"'), 5)
         self.assertNotIn('>-', svg)
         self.assertIn(f'stroke-width="{pptx_renderer.SEPARATOR_PT:.2f}"'[:-6], svg)
@@ -5719,6 +5719,22 @@ class G3Draft(ApprovedPlanRows, unittest.TestCase):
         self.assertEqual(len(hits()), 1)
         self.assertIn('print over each other at Plan', hits()[0])
 
+    def test_the_draft_follows_the_rules_of_the_build(self):
+        """D-151: the owner approved greys and bold phrases that `validate` refused after G3."""
+        jobs, series = self.part(2)['word_jobs'], self.part(3)['visual_spec']['panels'][0]['series'][0]
+        self.assertEqual(self.errors(), [])
+        words = str(jobs['recommendation_callout']['text']).split()
+        jobs['recommendation_callout']['color_tie_spans'] = [{'substring': words[i], 'color_hex': '#1F2937', 'bold': True, 'linked_series_or_category': 'x'} for i in (0, -1)]
+        series.update(visual_role='context_greyscale', color_hex='#A9A9A9')
+        for dp in series['data_points']:
+            dp.pop('point_color_override_hex', None)
+            dp.pop('point_visual_role_override', None)
+        e = self.errors()
+        self.assertTrue(any(x.startswith('slide_02.recommendation_callout [PRIN-DSN-008]: 2 bold') for x in e), e)
+        self.assertTrue(any('[G4.5]' in x and x.startswith('slide_03.') for x in e), e)
+        self.assertFalse([x for x in e if 'claim_evidence_contract' in x or 'render_mode' in x or 'Schema' in x], e)
+        self.assertEqual(self.stamp(), 1)
+
     def test_a_plan_without_charts_needs_no_draft(self):
         text = self.story_path.read_text(encoding='utf-8')
         start = validate_spec.G3_SECTION_RE.search(text).start()
@@ -6163,6 +6179,142 @@ class SourceTraceWords(unittest.TestCase):
         c = {'old': 'Mortgagors are the pivotal middle group.', 'new': 'Mortgagors are a pivotal group.'}
         self.assertEqual(source_trace.replaced_words(c, '', 'en'), ['middle'])
         self.assertEqual(source_trace.replaced_words(c, 'Middle incomes differ.', 'en'), [])
+
+
+class RealRunFixes(CompileWorkspace, unittest.TestCase):
+    """D-151: four faults of the first deck an agent built with `draft` and `trace` (2026-12; the examples are made up)."""
+    RUN = ROOT / '50_evals/runs/bench_vi_xe_dien_compile'
+
+    @staticmethod
+    def run_spec(name):
+        return yaml.safe_load((ROOT / f'50_evals/runs/{name}/artifacts/slide_spec.yaml').read_text(encoding='utf-8'))
+
+    @staticmethod
+    def grouped(family):
+        cats = ['Quận 1', 'Quận 3', 'Quận 5', 'Quận 7', 'Gò Vấp', 'Thủ Đức']
+        rows = {'Giảm': [52.5, 40.9, 34.5, 18.8, 45.0, 41.0], 'Tăng': [12.4, 27.0, 33.8, 51.9, 17.4, 23.3]}
+        return {'panel_id': 'p', 'chart_family': family, 'panel_chart_title': 'Tỷ lệ (%)', 'x_axis': {'categories': cats}, 'y_axis': {'min': 0, 'max': 60},
+                'series': [{'series_name': n, 'visual_role': r, 'color_hex': c, 'direct_label_placement': 'bar_end',
+                            'data_points': [{'category': k, 'value': v, 'formatted_label': f'{v}%'.replace('.', ',')} for k, v in zip(cats, rows[n])]}
+                           for n, r, c in (('Giảm', 'focal_primary_tier1', '#12296B'), ('Tăng', 'context_greyscale', '#8C8C8C'))]}
+
+    def test_grouped_bars_leave_room_for_their_labels(self):
+        import html_qa
+        for family in ('vertical_bar_chart', 'horizontal_bar_chart'):
+            svg = html_renderer.render_svg_chart_panel(self.grouped(family), {}, {})
+            self.assertGreater(svg.index('52,5%'), svg.rindex('<rect'), family)  # every label is drawn after every bar
+            one = self.grouped(family)
+            one['series'].pop()
+            self.assertLess(html_renderer.render_svg_chart_panel(one, {}, {}).index('52,5%'), svg.rindex('<rect'))
+        if not html_qa.find_browser():
+            self.skipTest('no Edge, Chrome or Chromium on this computer')
+        spec = self.run_spec('bench_en_coffee_two_tier')
+        spec['appendix_slides'] = []
+        slides = [s for s in spec['slides'] if (s.get('visual_spec') or {}).get('panels')][:1]
+        slides.append(copy.deepcopy(slides[0]))
+        for s, family in zip(slides, ('vertical_bar_chart', 'horizontal_bar_chart')):
+            s['visual_spec']['panels'] = [self.grouped(family)]
+            s['layout_spec']['layout_type'] = 'one_sided_right_text'
+        slides[1]['slide_id'] = 'slide_02'
+        spec['slides'] = slides
+        found = lambda name: html_qa.findings(html_qa.html_qa(html_renderer.compile_html(spec, self.work / f'{name}.html'), self.work / name))
+        self.assertEqual([f for f in found('good') if 'chart label' in f], [])
+        with patch.object(html_renderer, 'group_share', lambda n: 0.3):
+            bad = found('bad')
+        self.assertTrue(any('chart label runs into a bar: "12,4%"' in f for f in bad), bad)
+        self.assertTrue(any('chart labels print over each other: "34,5%" and "33,8%"' in f for f in bad), bad)
+
+    def test_a_split_neutral_answer_is_one_bar(self):
+        def series(name, value, **more):
+            return {'series_name': name, 'color_hex': '#8C8C8C', 'visual_role': 'context_greyscale', 'data_points': [{'category': 'a', 'value': value}], **more}
+        panel = {'chart_family': 'stacked_bar_chart', 'stack_mode': 'diverging', 'x_axis': {'categories': ['a']},
+                 'series': [series('No', 20, diverging_side='negative'), series('Unsure', 31, diverging_side='neutral'), series('Yes', 49, diverging_side='positive')]}
+        spans = lambda p: sorted(s[:2] for s in html_renderer.stack_model(p)['rows'][0]['segments'])
+        self.assertEqual(spans(panel), [(-35.5, -15.5), (-15.5, 15.5), (15.5, 64.5)])
+        self.assertEqual(spans({**panel, 'stack_mode': 'count', 'series': [series('Up', 50), series('Down', -50)]}), [(-50, 0), (0, 50)])  # two series of one colour stay two bars
+
+    def test_a_click_never_resizes_the_chart(self):
+        from pptx import Presentation
+        for name in ('bench_en_nurse_staffing', 'bench_en_software_1plus4'):
+            deck = Presentation(str(pptx_renderer.compile_pptx(self.run_spec(name), self.work / f'{name}.pptx', expand_reveal=True)))
+            seen, clicks = {}, {}
+            for page in deck.slides:
+                title = next((sh.text_frame.text for sh in page.shapes if sh.name == 'pai:takeaway_title'), '')
+                clicks[title] = clicks.get(title, 0) + 1
+                for sh in page.shapes:
+                    if not sh.has_chart:
+                        continue
+                    xml = sh.chart._chartSpace.xml
+                    plot = re.search(r'<c:plotArea>.*?<c:manualLayout>(.*?)</c:manualLayout>', xml, re.S)
+                    scale = tuple(re.findall(r'<c:(?:max|min) val="([^"]+)"', xml))
+                    seen.setdefault((title, sh.left, sh.top), set()).add((sh.width, sh.height, tuple(re.findall(r'val="([\d.]+)"', plot.group(1))), scale))
+            self.assertGreater(max(clicks.values()), 1)
+            self.assertEqual({k: v for k, v in seen.items() if len(v) > 1}, {}, name)
+
+    def test_cards_keep_their_place_between_clicks(self):
+        spec = self.run_spec('bench_en_nurse_staffing')
+        slide = next(s for s in spec['slides'] if s['layout_spec']['layout_type'] == 'small_multiples_grid')
+        panels = [p['panel_id'] for p in slide['visual_spec']['panels']]
+        roles = ['context_greyscale', 'focal_secondary_tier2', 'focal_primary_tier1']
+        step = lambda n, ann, rec: {'step_number': n, 'visible_panel_ids': panels, 'visible_series_roles': roles, 'show_annotations': ann,
+                                    'show_recommendation_callout': rec, 'speaker_notes': 'x'}
+        slide['word_jobs']['annotations'] = slide['word_jobs'].get('annotations') or [{'text': 'A note.'}]
+        slide['word_jobs']['recommendation_callout'] = {'text': 'Act on retention first.'}
+        slide['progressive_reveal'] = {'enabled': True, 'reveal_steps': [step(1, False, False), step(2, True, False), step(3, True, True)]}
+        from pptx import Presentation
+        spec['slides'], spec['appendix_slides'] = [slide], []
+        deck = Presentation(str(pptx_renderer.compile_pptx(spec, self.work / 'c.pptx', expand_reveal=True)))
+        pages = [p for p in deck.slides if any(sh.has_chart for sh in p.shapes)]
+        cards = [[(sh.name, sh.left, sh.top, sh.width, sh.height) for sh in p.shapes if sh.name in ('pai:annotation', 'pai:callout')] for p in pages]
+        self.assertEqual([len(c) for c in cards], [0, len(slide['word_jobs']['annotations']), len(slide['word_jobs']['annotations']) + 1])
+        self.assertEqual(cards[2][:len(cards[1])], cards[1])
+
+    def test_a_second_grey_in_a_stack(self):
+        spec = self.run_spec('bench_en_software_1plus4')
+        slide = next(s for s in spec['slides'] if any(p['chart_family'] == 'stacked_bar_chart' for p in (s.get('visual_spec') or {}).get('panels') or []))
+        panel = next(p for p in slide['visual_spec']['panels'] if p['chart_family'] == 'stacked_bar_chart')
+        grey = spec['deck_meta']['theme_palette']['greyscale_baseline']['context_series_hex']
+        mode = 'standalone' if spec['deck_meta']['delivery_mode'] == 'standalone' else 'live'
+        extra = copy.deepcopy(next(s for s in panel['series'] if s['visual_role'] == 'context_greyscale'))
+        extra['series_name'] = 'Not decided'
+        panel['series'].append(extra)
+
+        def said(colour, key):
+            extra['color_hex'] = colour
+            return [m for m in validate_spec.validate_slide_spec_dict(spec, 't')[key] if m.startswith(slide['slide_id']) and any(t in m for t in ('G4.5', 'G4.6'))]
+        self.assertEqual(said(validate_spec.SECOND_GREY[mode], 'errors'), [])
+        self.assertFalse([m for m in said(validate_spec.SECOND_GREY[mode], 'warnings') if 'share' in m or 'PRIN-DSN-007' in m])
+        self.assertTrue(any('a stacked bar may add one lighter grey' in m for m in said('#E5E5E5', 'errors')))
+        self.assertTrue(any('share' in m and 'Not decided' in m for m in said(grey, 'warnings')))
+        self.assertEqual(validate_spec.load_colour_kits()['neutrals']['context_grey_second'], validate_spec.SECOND_GREY)
+        floors = {'live': ('#8C8C8C', 2.0), 'standalone': ('#9E9E9E', 1.6)}
+        for m, (base, floor) in floors.items():
+            stack = {'chart_family': 'stacked_bar_chart', 'series': [{'visual_role': 'context_greyscale', 'color_hex': validate_spec.SECOND_GREY[m]}]}
+            self.assertEqual(validate_spec.stack_second_grey(stack, base, '#FFFFFF', floor), validate_spec.SECOND_GREY[m])
+            self.assertIsNone(validate_spec.stack_second_grey({**stack, 'chart_family': 'vertical_bar_chart'}, base, '#FFFFFF', floor))
+
+    def test_sections_left_out_are_counted(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(source_trace.cmd_trace(self.work), 0)
+        self.assertIn('2 of 15 source statements were left out by 1 section-wide reason(s)', out.getvalue())
+        text = (self.work / 'artifacts/source_trace.md').read_text(encoding='utf-8')
+        self.assertIn('5 left out with a reason (3 one by one, 2 in 1 whole section(s)), 0 open', text)
+        self.assertIn('### Sections left out as a whole', text)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(deckctl.cmd_stamp(self.work / 'artifacts/context_brief.md', 'G1', 'Test'), 0)
+        self.assertIn('[NOTE] 2 of 15 source statements', out.getvalue())
+
+    def test_vietnamese_comparisons_without_the_usual_words(self):
+        for text in ('Tỷ lệ khách bỏ hàng thấp dần, còn tỷ lệ khách quay lại cao dần.', 'Tỷ lệ này ở nhóm khách quen là 61%.',
+                     'Ở câu hỏi thứ nhất, 5% khách chọn giao tận nơi; ở câu hỏi thứ hai, tỷ lệ lựa chọn là 31%.', 'Cửa hàng càng nhỏ, thời gian chờ càng dài.',
+                     'Tỷ lệ là 44% ở nội thành và 19% ở ngoại thành.', 'Số khách ở nội thành gấp đôi ngoại thành.', 'Đứng thứ hai là phí giao hàng (27%).',
+                     'Tỷ lệ ở đây cao hơn hai phần ba mức chung.'):
+            self.assertTrue(source_trace.compares(text), text)
+        for text in ('Hơn hai phần ba số khách phải chờ lâu.', 'Trong đó, hơn một nửa đã trả lời phiếu hỏi.', 'Phiếu hỏi được gửi dần trong tháng 9.', 'Cần xử lý gấp đơn hàng quá hạn.',
+                     'Có 44% khách trong thành phố trả lời phiếu hỏi.'):
+            self.assertFalse(source_trace.compares(text), text)
 
 
 if __name__ == '__main__':

@@ -1235,7 +1235,7 @@ $defs:
         enum:
           - "focal_primary_tier1"   # Bold primary accent color (3.0–3.5pt line or saturated bar — PRIN-DSN-004)
           - "focal_secondary_tier2" # Lighter tint of same accent hue (Tier 2 comparison — PAT-DSN-002, EX-003 Part A)
-          - "context_greyscale"     # Muted neutral grey baseline (1.5pt line or grey bar — PRIN-DSN-004, G4.5)
+          - "context_greyscale"     # Muted neutral grey baseline (1.5pt line or grey bar — PRIN-DSN-004, G4.5); a stacked bar may add one lighter grey (D-151)
       color_hex:
         type: string
         pattern: "^#[0-9A-Fa-f]{6}$"

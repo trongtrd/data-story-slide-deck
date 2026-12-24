@@ -2769,12 +2769,17 @@ def render_native_chart_panel(
     measure_only: bool = False,
     show_notes: bool = True,
     notes_fallback_ok: bool = False,
-) -> Optional[Tuple[float, float]]:
+    measure_frame: bool = False,
+    frame: Optional[Tuple[float, ...]] = None,
+) -> Optional[Tuple[float, ...]]:
     """Render one ChartPanel as a native editable PowerPoint chart inside `bbox` (left, top, width, height).
 
     With `measure_only`, nothing is drawn and the panel's required (left, right) plot margins are returned,
-    so small multiples can share one plot geometry via `uniform_margins`.
+    so small multiples can share one plot geometry via `uniform_margins`. With `measure_frame`, nothing is drawn and
+    the plot's frame (left, right, top margin, axis minimum, maximum, unit) is returned; a click of a live deck passes
+    the frame of the whole panel as `frame`, so neither plot nor scale changes when the next series appears (D-151).
     """
+    measure_only, measure_margins = measure_only or measure_frame, measure_only
     if panel.get("chart_family") == "scatter_plot":  # D-065
         if measure_only:
             return (0.0, 0.0)
@@ -3040,13 +3045,15 @@ def render_native_chart_panel(
 
     if not horizontal:
         margin_l, margin_r = fit_endpoint_margins(axis_l, 0.25)
-    if measure_only:
+    if measure_margins:
         return margin_l, margin_r
     if uniform_margins is not None:
         margin_l = max(margin_l, uniform_margins[0])
         margin_r = max(margin_r, uniform_margins[1])
         if not horizontal:
             margin_l, margin_r = fit_endpoint_margins(margin_l, margin_r)
+    if frame:
+        margin_l, margin_r = frame[:2]
     # Category labels stay horizontal (PAT-DSN-005): colliding labels wrap onto two lines, and labels
     # without spaces (periods, hours) show every k-th one. LibreOffice ignores `c:tickLblSkip`, so
     # skipped labels are blank strings in the chart data.
@@ -3063,7 +3070,7 @@ def render_native_chart_panel(
                 raise ValueError(message) from None
             LABEL_FIT_LOG.append(("error", s_id, p_id, message))
         hidden = [c for c, d in zip(categories, display_categories) if c and not d]
-        if hidden and not all(PERIOD_LABEL_RE.fullmatch(c.strip()) for c in categories):  # D-046 Z3: never drop labels silently
+        if hidden and not measure_frame and not all(PERIOD_LABEL_RE.fullmatch(c.strip()) for c in categories):  # D-046 Z3: never drop labels silently
             message = (
                 f"slide '{s_id}' panel '{p_id}': category labels do not fit, so "
                 f"{len(hidden)} of {n_cats} are hidden ({', '.join(hidden[:4])}{'…' if len(hidden) > 4 else ''}); shorten them "
@@ -3086,6 +3093,8 @@ def render_native_chart_panel(
     legend_specs = stack_legend_specs(panel, filtered_series)
     if legend_specs:
         margin_t += 0.22 * label_k  # the legend sits above the top stack
+    if frame:
+        margin_t = frame[2]
     margin_b = (0.30 * label_lines * ts["category_tick"] / 9.0 if show_x_labels else 0.10) + (0.28 * title_k if x_title_str else 0.0)
     if horizontal and any(th.get("label") for th in thresholds):
         margin_b = max(margin_b, 0.30 * label_k)  # room for threshold labels under the plot (D-046 Z3)
@@ -3151,6 +3160,12 @@ def render_native_chart_panel(
             if short_hi or short_lo:
                 label_misfit = True
             break
+        axis_span = max(axis_max - axis_min, 1e-9)
+
+    if measure_frame:
+        return margin_l, margin_r, margin_t, axis_min, axis_max, major_unit
+    if frame:
+        axis_min, axis_max, major_unit = frame[3:]
         axis_span = max(axis_max - axis_min, 1e-9)
 
     # D-143: the widening above is never silent
@@ -4110,6 +4125,17 @@ def strip_card_items(word_jobs: Dict[str, Any], show_annotations: bool, show_cal
     return items
 
 
+def cards_in_any_step(slide_spec: Dict[str, Any], show_annotations: bool, show_callout: bool) -> Tuple[bool, bool]:
+    """D-151: (annotations, callout) shown now or in another click. Their room is kept in every click, so neither the
+    chart nor a card changes size or place when the next card appears."""
+    reveal = slide_spec.get("progressive_reveal") or {}
+    steps = (reveal.get("reveal_steps") or []) if reveal.get("enabled") else []
+    return (
+        show_annotations or any(bool(st.get("show_annotations", True)) for st in steps),
+        show_callout or any(bool(st.get("show_recommendation_callout", True)) for st in steps),
+    )
+
+
 def strip_height_in(word_jobs: Dict[str, Any], deck_meta: Dict[str, Any], show_annotations: bool, show_callout: bool, width_in: float = 12.13) -> float:
     """Height of the bottom card strip under multi-panel layouts: 0.90" unless larger type needs more."""
     items = strip_card_items(word_jobs, show_annotations, show_callout)
@@ -4161,16 +4187,20 @@ def render_side_annotations_and_callout(
 
     if width_in >= 8.0:
         # Side-by-side compact cards along the full-width bottom strip (Small Multiples / Paired Views / 1+4 grid)
-        items = strip_card_items(word_jobs, show_annotations, show_callout)
+        keep_ann, keep_rec = cards_in_any_step(slide_spec, show_annotations, show_callout)
+        items = strip_card_items(word_jobs, keep_ann, keep_rec)  # every card keeps its place from the first click (D-151)
+        notes = [a for a in (word_jobs.get("annotations") or []) if str(a.get("text", "")).strip()] if keep_ann else []
         if not items:
             return
-        item_nums = [numbers.get(id(a)) for a in annotations if str(a.get("text", "")).strip()]
+        item_nums = [numbers.get(id(a)) for a in notes]
         card_w = (width_in - 0.25 * (len(items) - 1)) / len(items)
         card_h = max(
             0.55,
             min(height_in, max(wrapped_text_height_in(t, card_w - 0.24 - badge, ts["annotation"], deck_lang) for t, _, _ in items) + 0.22),
         )
         for idx, (txt, spans, is_rec) in enumerate(items):
+            if not (show_annotations if idx < len(notes) else show_callout):
+                continue
             num = item_nums[idx] if idx < len(item_nums) else None
             card = slide.shapes.add_shape(
                 MSO_SHAPE.ROUNDED_RECTANGLE,
@@ -4805,14 +4835,15 @@ def render_single_slide_state(
         canvas_height -= line_h
         rec_line_top = canvas_top + canvas_height + 0.22
     side_jobs = side_word_jobs(slide_spec, deck_lang)  # D-074: notes drawn on a chart take no card
-    has_side_text = bool((side_jobs.get("annotations") and show_ann) or ((side_jobs.get("recommendation_callout") or {}).get("text") and show_rec))
+    keep_ann, keep_rec = cards_in_any_step(slide_spec, show_ann, show_rec)
+    has_side_text = bool((side_jobs.get("annotations") and keep_ann) or ((side_jobs.get("recommendation_callout") or {}).get("text") and keep_rec))
     panel_bboxes, side_bbox = compute_panel_bboxes(
         layout_type,
         (slide_spec.get("image_panels") or []) if layout_type == "image_grid" else (slide_spec.get("quotes") or []) if layout_type == "quote_evidence" else all_panels,
         has_side_text=has_side_text,
         canvas_top=canvas_top,
         canvas_height=canvas_height,
-        strip_h=strip_height_in(side_jobs, deck_meta, show_ann, show_rec),
+        strip_h=strip_height_in(side_jobs, deck_meta, keep_ann, keep_rec),
         finish=slide_finish(slide_spec),
     )
     lead_panel_id = all_panels[0].get("panel_id") if all_panels else None
@@ -4878,18 +4909,24 @@ def render_single_slide_state(
                 if layout_type == "evidence_columns":
                     render_column_heading(slide, panel, panel_bboxes[p_id], deck_meta, text_muted_hex, rule_hex)
                 shown_panel, shown_roles = reveal_panel(panel, vis_roles, deck_meta)
+                chart_box = render_panel_finding(slide, panel, column_boxes[p_id], deck_meta, min_used=finding_h)
+                shared = {
+                    # Only small multiples share one legend-by-label panel; paired views are different charts.
+                    "is_lead_panel": p_id == lead_panel_id or layout_type not in ("small_multiples_grid", "1_plus_4_grid"),
+                    "uniform_margins": uniform if panel.get("panel_role") != "hero_total_left" else None,
+                }
+                frame = render_native_chart_panel(slide, panel, chart_box, slide_spec, deck_meta, measure_frame=True, **shared) if reveal_step is not None else None
                 render_native_chart_panel(
                     slide,
                     shown_panel,
-                    render_panel_finding(slide, panel, column_boxes[p_id], deck_meta, min_used=finding_h),
+                    chart_box,
                     slide_spec,
                     deck_meta,
                     visible_series_roles=shown_roles,
-                    # Only small multiples share one legend-by-label panel; paired views are different charts.
-                    is_lead_panel=p_id == lead_panel_id or layout_type not in ("small_multiples_grid", "1_plus_4_grid"),
-                    uniform_margins=uniform if panel.get("panel_role") != "hero_total_left" else None,
                     show_notes=show_ann,
                     notes_fallback_ok=side_bbox is not None,
+                    frame=frame,
+                    **shared,
                 )
         if side_bbox is not None and (show_ann or show_rec):
             render_side_annotations_and_callout(

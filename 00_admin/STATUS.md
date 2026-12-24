@@ -1,8 +1,8 @@
 # Project Status (`00_admin/STATUS.md`)
 
-> **Last Updated:** 2026-12-20 (+07:00)
-> **Active Phase:** **P7 — closed with `v0.2.0` released 2026-12-20** (`D-147`); rewritten READMEs published the same day (`D-149`, `D-150`)
-> **Latest Handoff:** `2026-12-20_claude-code_full-readmes-all-languages.md` (internal handoff, not published)
+> **Last Updated:** 2026-12-25 (+07:00)
+> **Active Phase:** **P7 — closed with `v0.2.0` released 2026-12-20** (`D-147`); rewritten READMEs published the same day (`D-149`, `D-150`); four repairs after the first real run of `draft` and `trace`, **not published** (`D-151`)
+> **Latest Handoff:** `2026-12-25_claude-code_four-repairs-after-real-run.md` (internal handoff, not published)
 
 ## 1. Current State
 
@@ -16,15 +16,17 @@
   - checks of titles, variety, significance, left-out estimates, label fit and bar labels (`D-123` to `D-143`);
   - numbered chart marks, estimates from drivers and a decision audit (`D-127` to `D-130`);
   - an accepted deck stays current after the owner's decision is recorded (`D-146`).
-- **Agent runs:** six decks with a person at the gates; the last three scored 16/20 (runs 5 to 7). Run 8 is cancelled (`D-147`). **No agent has used `draft` and `trace` in a real run.**
-- **Suite (2026-12-20, on the exported public tree):** lint 7 skills, 93/93 cards bound, negative 76/76, regression 408/408, runs 100/100 ×7, sync 0 drift, public audit 0 findings, clean install and smoke passed, Claude Code manifest valid.
+- **Agent runs:** six decks with a person at the gates; the last three scored 16/20 (runs 5 to 7). Run 8 is cancelled (`D-147`). A seventh deck (14 slides, Vietnamese, from the owner's own report) was accepted at G4 on 2026-12-25, not scored; it was the first real run with `draft` and `trace`.
+- **Since `v0.2.0`, unreleased (`D-151`):** HTML labels of grouped bars stay clear and are checked; `draft` applies the rules of `validate`; stacked bars may use a second grey; charts keep their size between clicks; `trace` counts statements closed by whole section apart and knows more Vietnamese comparisons. No agent has used these repairs in a new run.
+- **Suite (2026-12-25, working copy with `D-151`):** lint 7 skills, 93/93 cards bound, negative 76/76, regression 416/416, runs 100/100 ×7, sync 0 drift, public audit 0 findings, smoke passed. Not run on the exported public tree or in CI yet.
+- **Suite of `v0.2.0` (2026-12-20, on the exported public tree):** lint 7 skills, 93/93 cards bound, negative 76/76, regression 408/408, runs 100/100 ×7, sync 0 drift, public audit 0 findings, clean install and smoke passed, Claude Code manifest valid.
 - **Workflow (`D-098`):** work only in the Dropbox copy, commit, then `python 50_evals/scripts/publish_public.py -m "<message>" [--push]`. The public clone is `C:\GitHub Projects\data-story-slide-deck`; never edit it by hand. Every push publishes to a public repository.
 - **Public tree:** excludes source notes, raw sources, dated handoffs, dated reports (`D-101`) and `90_archive/`.
 - **No AI attribution anywhere** (`D-042`, `D-098`).
 
 ## 2. Remaining Work
 
-**Next:** nothing is planned. Ideas stay in `BACKLOG.md` and are taken up only on request: the demo GIF (`D-116`), redesign of an existing `.pptx` (`D-131`), the correction of the run 6 and run 7 decks.
+**Next:** publish `D-151` if the owner approves (check `git status` first: the commit needs its own approval). After that nothing is planned. Ideas stay in `BACKLOG.md` and are taken up only on request: the 16 other findings of the real run, the demo GIF (`D-116`), redesign of an existing `.pptx` (`D-131`), the correction of the run 6 and run 7 decks.
 
 ## 3. Owner Inputs
 

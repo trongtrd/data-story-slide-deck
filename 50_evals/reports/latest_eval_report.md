@@ -1,6 +1,6 @@
 # Data Story Slide Deck Evaluation Report
 
-> **Generated At:** `2026-12-19T17:02:08Z`
+> **Generated At:** `2026-12-24T18:28:04Z`
 > **Rubric:** [`50_evals/rubrics/swd_deck_audit_rubric.md`](../rubrics/swd_deck_audit_rubric.md)
 > **Overall Suite Status:** **`PASS`** — 7/7 benchmark runs pass
 > **Mean Benchmark Score:** `100.0 / 100.0`
@@ -47,7 +47,7 @@ Defects injected into copies of `bench_en_software_1plus4` (control run passes: 
 | `title_span_regular_weight` | yes | `set to regular weight` | `86.5` |
 | `reading_note_too_long` | yes | `Reading note must fit` | `86.5` |
 | `appendix_without_audience_need` | yes | `no `audience_need`` | `81.5` |
-| `human_g4_without_owner_words` | yes | `human_g4 [D-035]` | `86.5` |
+| `human_g4_without_owner_words` | yes | `human_g4 [D-035]` | `97.5` |
 | `speaker_notes_with_trace` | yes | `Notes contain` | `83.0` |
 | `no_skeptic_no_assessment` | yes | `resistance_assessment` | `95.0` |
 | `title_mixed_weight_in_pptx` | yes | `title mixes bold and regular` | `94.0` |

@@ -96,7 +96,8 @@ def stack_model(panel: Dict[str, Any]) -> Dict[str, Any]:
     """D-057: segments, labels, axis and segment-name key of a stacked panel, from the same emission as the PPTX.
 
     `rows[i]["segments"]` are (start, end, hex, role) in data units; `rows[i]["labels"]` are (centre, length, text,
-    hex, role), one per series, spanning both halves of a split neutral answer.
+    hex, role). Both hold one entry per series: the two halves of a split neutral answer are one bar, so no edge runs
+    through its label (D-151).
     """
     mode = panel.get("stack_mode", "count")
     categories = [str(c) for c in (panel.get("x_axis") or {}).get("categories") or []]
@@ -105,23 +106,21 @@ def stack_model(panel: Dict[str, Any]) -> Dict[str, Any]:
     spans = stack_spans(emitted, n)
     rows: List[Dict[str, Any]] = []
     for i, cat in enumerate(categories):
-        segments: List[Tuple[float, float, str, str]] = []
         union: Dict[int, Tuple[float, float, Dict[str, Any], Dict[str, Any]]] = {}
         for rs, row in zip(emitted, spans):
             if row[i] is None:
                 continue
             spec = rs["spec"]
             dp = next((d for d in spec.get("data_points") or [] if str(d.get("category")) == cat), {})
-            role = dp.get("point_visual_role_override") or spec.get("visual_role", "context_greyscale")
-            segments.append((row[i][0], row[i][1], dp.get("point_color_override_hex") or spec.get("color_hex", "#A6A6A6"), role))
             lo, hi, _, _ = union.get(id(spec), (row[i][0], row[i][1], spec, dp))
             union[id(spec)] = (min(lo, row[i][0]), max(hi, row[i][1]), spec, dp)
-        labels = []
+        segments, labels = [], []
         for lo, hi, spec, dp in union.values():
-            if spec.get("direct_label_placement") == "none" or hi - lo <= 0:
-                continue
             hexc = dp.get("point_color_override_hex") or spec.get("color_hex", "#A6A6A6")
             role = dp.get("point_visual_role_override") or spec.get("visual_role", "context_greyscale")
+            segments.append((lo, hi, hexc, role))
+            if spec.get("direct_label_placement") == "none" or hi - lo <= 0:
+                continue
             labels.append(((lo + hi) / 2.0, hi - lo, str(dp.get("formatted_label") or dp.get("value", "")), hexc, role))
         rows.append({"category": cat, "segments": segments, "labels": labels})
     legend = [(str(spec.get("series_name", "")), spec.get("color_hex", "#A6A6A6")) for spec in stack_legend_specs(panel, panel.get("series") or [])]
@@ -172,6 +171,8 @@ def render_svg_horizontal_stack(panel: Dict[str, Any], deck_meta: Dict[str, Any]
             f'data-pt="{ts["value_tick"]}">{html.escape(stack_tick_text(t, mode, str(y_cfg.get("number_format", ""))))}</text>'
         )
         t += step
+    zero_x = x_at(0.0 if a_min < 0 < a_max else a_min)
+    els.append(f'<line x1="{zero_x:.1f}" y1="{pad_t:.1f}" x2="{zero_x:.1f}" y2="{base_y:.1f}" stroke="{axis_hex}" stroke-width="1.25" />')
     for i, row in enumerate(rows):
         top = pad_t + i * band + (band - bar_h) / 2.0
         els.append(
@@ -205,8 +206,6 @@ def render_svg_horizontal_stack(panel: Dict[str, Any], deck_meta: Dict[str, Any]
                 x1, x2 = x_at(lo_v) + 2, x_at(hi_v) - 2
                 els.append(f'<path class="side-bracket" d="M{x1:.1f},{yb - 4:.1f} L{x1:.1f},{yb:.1f} L{x2:.1f},{yb:.1f} L{x2:.1f},{yb - 4:.1f}" fill="none" stroke="{CONNECTOR_HEX}" stroke-width="{0.75 * pt_units:.2f}" />')
                 els.append(f'<text class="side-total" x="{(x1 + x2) / 2:.1f}" y="{yb + fs("data_label") * 1.15:.1f}" text-anchor="middle" fill="{colour}" font-weight="700" font-size="{fs("data_label")}" data-pt="{ts["data_label"]}">{html.escape(side_total_text(total, deck_lang))}</text>')
-    zero_x = x_at(0.0 if a_min < 0 < a_max else a_min)
-    els.append(f'<line x1="{zero_x:.1f}" y1="{pad_t:.1f}" x2="{zero_x:.1f}" y2="{base_y:.1f}" stroke="{axis_hex}" stroke-width="1.25" />')
     if model["legend"]:  # D-060: a legend row above the plot, swatch then name, centred as in PowerPoint
         sw, gap = fs("data_label") * 0.8, fs("data_label") * 1.2
         widths = [sw + 5 + units(name, "data_label") for name, _ in model["legend"]]
@@ -698,6 +697,11 @@ def render_svg_waterfall(panel: Dict[str, Any], deck_meta: Dict[str, Any], svg_w
     return "".join(els)
 
 
+# D-151: a group of bars takes the share of its category it has in the .pptx (gap width 75%)
+def group_share(n_series: int) -> float:
+    return n_series / (n_series + 0.75)
+
+
 def step_for_bars(plot_w: float, categories: List[str]) -> float:
     return plot_w / max(len(categories), 1)
 
@@ -819,13 +823,22 @@ def render_svg_chart_panel(
     def y_to_px(val: float) -> float:
         return pad_top + (1.0 - (val - y_min) / y_span) * plot_h
 
+    # D-151: a label left of the first point keeps clear of the axis numbers
+    start_labels = [
+        str(ser["data_points"][0].get("formatted_label") or ser["data_points"][0].get("value", ""))
+        for ser in series_for_pads
+        if ser.get("direct_label_placement") in ("both_endpoints", "min_max_endpoints") and len(ser.get("data_points") or []) > 1
+    ] if chart_family in ("line_chart", "slopegraph") else []
+    start_room = max((text_units(t, "data_label") * 1.15 + 8 for t in start_labels), default=0.0)
+
     def cat_to_x(idx: int) -> float:
         if len(categories) <= 1:
             return pad_left + plot_w / 2.0
         if chart_family in ("line_chart", "slopegraph", "dot_plot"):
             margin = 28.0 if chart_family == "slopegraph" else 14.0
-            usable = max(plot_w - 2 * margin, 40.0)
-            return pad_left + margin + (idx / (len(categories) - 1)) * usable
+            left = max(margin, start_room)
+            usable = max(plot_w - left - margin, 40.0)
+            return pad_left + left + (idx / (len(categories) - 1)) * usable
         step = plot_w / len(categories)
         return pad_left + (idx + 0.5) * step
 
@@ -1071,8 +1084,9 @@ def render_svg_chart_panel(
         n_cats = max(len(categories), 1)
         n_ser = max(len(series_list), 1)
         row_h = plot_h / n_cats
-        group_h = min(row_h * 0.62, 34.0 * n_ser)
+        group_h = min(row_h * (group_share(n_ser) if n_ser > 1 else 0.62), 34.0 * n_ser)
         sub_h = group_h / n_ser
+        labels_on_top: List[str] = []  # D-151: drawn after every bar, so the next bar never covers a label
         has_zero_cross = y_min <= 0 <= y_max
         zero_x = pad_left + ((0.0 - y_min) / y_span) * plot_w if has_zero_cross else pad_left
 
@@ -1121,11 +1135,16 @@ def render_svg_chart_panel(
                 if ser.get("direct_label_placement", "bar_end") != "none":
                     lbl = str(dp.get("formatted_label") or val)
                     focal = pt_role == "focal_primary_tier1"
-                    svg_els.append(text_el(
-                        reach_x + 8 if val >= 0 else reach_x - 8, by + bh / 2 + 4, lbl, "data_label",
+                    label = text_el(
+                        reach_x + 8 if val >= 0 else reach_x - 8, by + bh / 2 + (fs("data_label") * 0.35 if n_ser > 1 else 4), lbl, "data_label",
                         b_hex if focal else text_muted, 700 if focal else 500, "start" if val >= 0 else "end",
-                    ))
+                    )
+                    if n_ser > 1:
+                        labels_on_top.append(f'<g class="chart-series series-role-{html.escape(pt_role)}">{label}</g>')
+                    else:
+                        svg_els.append(label)
                 svg_els.append("</g>")
+        svg_els.extend(labels_on_top)
 
     elif chart_family == "stacked_bar_chart":
         # D-057: one geometry with the PPTX; white separators; inside labels in readable ink, dropped when too small
@@ -1151,6 +1170,10 @@ def render_svg_chart_panel(
         n_cats = max(len(categories), 1)
         col_step = plot_w / n_cats
         bar_w = min(col_step * 0.55, 90.0)
+        if len(series_list) > 1:  # D-151: each bar of a group is as wide as its label where the category has the room
+            widest = max((text_units(t, "data_label") for t in bar_labels), default=0.0) * 1.15 + 6
+            bar_w = min(col_step * group_share(len(series_list)), len(series_list) * max(45.0, widest))
+        labels_on_top = []
         for c_idx, cat in enumerate(categories):
             cx = cat_to_x(c_idx)
             for s_idx, ser in enumerate(series_list):
@@ -1183,8 +1206,13 @@ def render_svg_chart_panel(
                     lbl_top, lbl_bottom = min(y_top, y_hi), max(y_top + bh, y_lo)
                 lbl = str(dp.get("formatted_label") or val)
                 lbl_y = lbl_bottom + fs("data_label") + 2 if val < 0 else lbl_top - 6
-                svg_els.append(text_el(bx + w_bar / 2, lbl_y, lbl, "data_label", text_primary, 700, "middle"))
+                label = text_el(bx + w_bar / 2, lbl_y, lbl, "data_label", text_primary, 700, "middle")
+                if len(series_list) > 1:
+                    labels_on_top.append(f'<g class="chart-series series-role-{html.escape(v_role)}">{label}</g>')
+                else:
+                    svg_els.append(label)
                 svg_els.append("</g>")
+        svg_els.extend(labels_on_top)
 
     # 5. Deferred labels: endpoint stacks, then delta and threshold labels in the first clear spot
     gap = fs("data_label") * 1.2
@@ -2479,6 +2507,24 @@ def compile_html(spec_dict: Dict[str, Any], output_path: Path) -> Path:
             flag(el, 'content clipped inside');
           }}
         }});
+        // D-151: chart text against bars and other text. The ink is the middle of the line box; a label inside one bar is fine
+        s.querySelectorAll('svg.swd-chart-svg').forEach(svg => {{
+          const ink = el => {{
+            const r = el.getBoundingClientRect(), lines = Math.max(1, Math.round(r.height / (parseFloat(getComputedStyle(el).fontSize) * (svg.getScreenCTM() || {{ a: 1 }}).a * 1.25)));
+            const trim = r.height / lines * 0.2;
+            return {{ left: r.left, right: r.right, top: r.top + trim, bottom: r.bottom - trim }};
+          }};
+          const meets = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1.5;
+          const inside = (a, b) => a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
+          const texts = [...svg.querySelectorAll('text')].filter(t => t.textContent.trim() && t.getBoundingClientRect().width).map(t => [t, ink(t)]);
+          const bars = [...svg.querySelectorAll('.chart-series rect, rect.stack-segment')].map(b => [b, b.getBoundingClientRect()]).filter(([, r]) => r.width && r.height);
+          texts.forEach(([t, a], k) => {{
+            const hit = bars.find(([b, r]) => meets(a, r) && (!inside(a, r) || t.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING));
+            if (hit) issues.push(`chart label runs into a bar: "${{t.textContent.trim()}}"`);
+            const other = texts.slice(k + 1).find(([, b]) => meets(a, b));
+            if (other) issues.push(`chart labels print over each other: "${{t.textContent.trim()}}" and "${{other[0].textContent.trim()}}"`);
+          }});
+        }});
         report.slides.push({{ index: i + 1, id: s.id, counter: s.dataset.counter, issues }});
       }});
       [curSlide, revealEnabled] = keep;
@@ -3102,8 +3148,9 @@ def render_png_chart_panel(
         n_cats = max(len(categories), 1)
         n_ser = max(len(series_list), 1)
         row_h = plot_h / n_cats
-        group_h = min(row_h * 0.62, 46.0 * n_ser)
+        group_h = min(row_h * (group_share(n_ser) if n_ser > 1 else 0.62), 46.0 * n_ser)
         sub_h = group_h / n_ser
+        late_labels = []  # D-151: after every bar, as in the SVG
         has_zero_cross = y_min <= 0 <= y_max
         zero_x = plot_x + ((0.0 - y_min) / y_span) * plot_w if has_zero_cross else plot_x
 
@@ -3147,7 +3194,9 @@ def render_png_chart_panel(
                     continue
                 lbl_s = str(dp.get("formatted_label") or val)
                 lw_txt = draw.textbbox((0, 0), lbl_s, font=f_lbl_b)[2]
-                draw.text((reach + 8 if val >= 0 else reach - lw_txt - 8, by + bh / 2 - 9), lbl_s, fill=b_hex, font=f_lbl_b)
+                late_labels.append(((reach + 8 if val >= 0 else reach - lw_txt - 8, by + bh / 2 - 9), lbl_s, b_hex))
+        for xy, lbl_s, ink in late_labels:
+            draw.text(xy, lbl_s, fill=ink, font=f_lbl_b)
 
     elif chart_family == "stacked_bar_chart":
         bar_w = min((plot_w / max(len(categories), 1)) * 0.56, 175.0)
@@ -3164,7 +3213,8 @@ def render_png_chart_panel(
     elif chart_family == "vertical_bar_chart":
         n_cats = max(len(categories), 1)
         n_ser = max(len(series_list), 1)
-        bar_w = min((plot_w / n_cats) * 0.56, 175.0)
+        bar_w = min((plot_w / n_cats) * (group_share(n_ser) if n_ser > 1 else 0.56), 175.0 * (n_ser if n_ser > 1 else 1))
+        late_labels = []
         for c_idx, cat in enumerate(categories):
             cx = idx_to_x(c_idx)
             for s_idx, ser in enumerate(series_list):
@@ -3190,7 +3240,9 @@ def render_png_chart_panel(
                 lbl_s = str(dp.get("formatted_label") or val)
                 tw = draw.textbbox((0, 0), lbl_s, font=f_lbl_b)[2]
                 ly = lbl_bot + 4 if val < 0 else lbl_top - 24
-                draw.text((bx + w / 2 - tw / 2, ly), lbl_s, fill=text_primary, font=f_lbl_b)
+                late_labels.append(((bx + w / 2 - tw / 2, ly), lbl_s))
+        for xy, lbl_s in late_labels:
+            draw.text(xy, lbl_s, fill=text_primary, font=f_lbl_b)
 
     if png_marks and chart_family in ("horizontal_bar_chart", "vertical_bar_chart"):
         mark_hex = (palette.get("two_tier_accent") or {}).get("primary_focal_hex", "#D95F02")
