@@ -13,7 +13,7 @@
 Data Story Slide Deck is a set of seven skills for AI agents, with installers for Claude Code, Codex, Antigravity and ZCode. The skills follow the *storytelling with data* (SWD) approach and stop at four checkpoints so you can approve the work. You get a PowerPoint file with **native charts whose data you can edit**, plus an HTML version. Every number on a chart is checked against your input files.
 
 > [!NOTE]
-> **Release `v0.2.0`.** New: turn a finished report into slides without changing what it concludes, see every planned chart drawn before you approve it, and stricter checks of titles, uncertainty and wording. What has been tested is listed in [Status and limitations](./40_plugin/README.md#status-and-limitations).
+> **Release `v0.2.1`** repairs four faults found while building slides from a real report: bars no longer cover value labels in the HTML deck, charts keep their size from click to click, colours and bold text are checked before you approve a chart instead of afterwards, and the agent tells you how many statements of your report were left out by whole section. New in `v0.2.0`: turn a finished report into slides without changing what it concludes, see every planned chart drawn before you approve it, and stricter checks of titles, uncertainty and wording. What has been tested is listed in [Status and limitations](./40_plugin/README.md#status-and-limitations).
 
 [Start with one message](#start-with-one-message) · [Which skill to use](#which-skill-to-use) · [Install it yourself](#install-it-yourself) · [Why this exists](#why-this-exists) · [Gallery](#gallery) · [How it works](#how-it-works) · [Is this for you?](#is-this-for-you) · [FAQ](#faq)
 

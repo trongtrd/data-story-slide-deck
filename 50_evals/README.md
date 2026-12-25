@@ -49,6 +49,6 @@ The suite does not run the skills on an agent platform. Whether an agent follows
 | 5 | Codex | finished analysis | 16 |
 | 6, 7 | Antigravity | finished analysis | 16, 16 |
 
-Run 4 was a trial with a stand-in for the owner and is not counted. The scores of runs 5 to 7 are not a clean comparison: in run 7 a separate review checked every gate, which gave a better deck but more corrections. `deckctl.py draft` and `deckctl.py trace` were added after run 7. One later deck, built from an owner's survey report and accepted on 2026-12-25, used both; it was not scored, and it led to the four repairs of `D-151`, which no agent has used yet.
+Run 4 was a trial with a stand-in for the owner and is not counted. The scores of runs 5 to 7 are not a clean comparison: in run 7 a separate review checked every gate, which gave a better deck but more corrections. `deckctl.py draft` and `deckctl.py trace` were added after run 7. One later deck, built from an owner's survey report and accepted on 2026-12-25, used both; it was not scored, and it led to the four repairs of `D-151`. Since then agents have built six decks with the repaired version, from two finished analyses, with a scripted stand-in for the owner at the gates; all six passed `validate` and QA. They are not counted as runs with a person.
 
 The tested and untested platform checks are listed under [Status and limitations](../40_plugin/README.md#status-and-limitations) in the plugin README.

@@ -15,7 +15,7 @@ Living list of pending tasks, upcoming batches, and parked ideas.
 
 ## Phase P7: Public Plugin Packaging & Release
 
-> Finalized at `v0.2.0` (`D-147`). Unchecked items below are ideas, not commitments; take one up only when the owner or a user asks.
+> Finalized at `v0.2.1` (`D-152`). Unchecked items below are ideas, not commitments; take one up only when the owner or a user asks.
 
 ### Agreed execution order (`D-031`)
 
@@ -382,6 +382,10 @@ Findings from a 14-slide Vietnamese deck built from an owner's survey report, ac
 - [ ] **Checks that miss or come late (ideas):** light grey text in `panel_headline` passes `validate` and fails at `build`; box height is underestimated for text with non-breaking spaces; no report when a horizontal bar label is cut with "…", when a threshold line crosses a value label, or when a table touches the source line; the word-colour check on grouped bars passes when two phrases share one word.
 - [ ] **False alarms (ideas):** "sáu trong mười" is read as a count of ten items; percentages inside a recommendation are reported as missing from the chart; a right-hand chart sorted like its left-hand neighbour is still asked to sort by value.
 - [ ] **Missing (ideas):** more Vietnamese compound words kept on one line, also in HTML titles; `trace` reads only `.md` and `.txt`; `draft` ignores the font chosen in the brief; no reveal of single chart rows; no finish field for tables; review items have no "not reviewed yet" value; file properties name the tool as author and the deck id as title.
+
+## Faster and Cheaper Runs 2026-12-25 (`D-152`)
+Stopped by the owner; nothing was adopted. The measurements are in `D-152`.
+- [ ] **Shorten a run without losing quality (idea):** in four profiled runs of the current plugin, an agent read about 428,000 characters of skills, contracts and working files per run (trial version: 98,000), called `validate` nine to ten times and built the deck almost twice. The trial version, with a short form of the plan and less to read, was faster but scored lower on one of two tasks.
 
 ## README 2026-12-20 (`D-148`)
 - [x] **README for non-technical users:** one message to copy, skill table with example messages, links to seven languages, use-or-develop fork in `AGENTS.md`; tried by one fresh agent.
